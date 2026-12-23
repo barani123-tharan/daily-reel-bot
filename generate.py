@@ -49,7 +49,7 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
 
-# Character-FIRST prompts so Pollinations draws Cat Sir + Student Boy clearly
+# Character-FIRST prompts (used only if bg_wide.png / bg_teacher.png / bg_student.png are missing)
 SHOT_PROMPTS = {
     "wide": (
         "FOREGROUND SUBJECTS: two cute 3D Pixar animated characters in a bright sunlit classroom. "
@@ -280,9 +280,10 @@ def fit_vertical(img, w=1080, h=1920):
 
 def crop_focus_from_wide(wide_img, focus="teacher"):
     w, h = wide_img.size
-    cw, ch = int(w * 0.76), int(h * 0.76)
-    left = int(w * 0.02) if focus == "teacher" else int(w * 0.22)
-    top = int(h * 0.14)
+    cw, ch = int(w * 0.62), int(h * 0.62)
+    # Teacher = Cat Sir on left | Student = Boy on right (clean chalkboard headroom above both)
+    left = int(w * 0.02) if focus == "teacher" else int(w * 0.36)
+    top = int(h * 0.25)
     cropped = wide_img.crop((left, top, left + cw, top + ch))
     return cropped.resize((w, h), Image.LANCZOS)
 
@@ -675,8 +676,8 @@ html, body {
 }
 .wm {
   position: absolute;
-  right: 48px;
-  top: 86px;
+  right: 44px;
+  top: 72px;
   color: rgba(255, 255, 255, 0.78);
   font-family: 'Outfit', sans-serif;
   font-size: 24px;
@@ -686,9 +687,9 @@ html, body {
 }
 .holo-wrap {
   position: absolute;
-  left: 66px;
-  right: 66px;
-  top: 165px;
+  left: 56px;
+  right: 56px;
+  top: 148px;
 }
 .vscode-holo {
   background: rgba(18, 22, 31, 0.92);
@@ -783,7 +784,7 @@ html, body {
   position: absolute;
   left: 52px;
   right: 52px;
-  bottom: 430px;
+  bottom: 405px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -848,6 +849,20 @@ html, body {
 .sp-sir { background: #facc15; color: #0b1120; }
 .sp-stu { background: #38bdf8; color: #0b1120; }
 .hi { color: #fde047; }
+.bottom-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 520px;
+  background: linear-gradient(
+    to top,
+    rgba(8, 10, 16, 0.88) 0%,
+    rgba(8, 10, 16, 0.42) 55%,
+    rgba(8, 10, 16, 0.0) 100%
+  );
+  pointer-events: none;
+}
 """
 
 
@@ -931,6 +946,7 @@ def build_turn_card_html(day_num, turn):
 
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}</style></head>
     <body>
+      <div class="bottom-scrim"></div>
       <div class="wm">{html.escape(WATERMARK_HANDLE)}</div>
       {holo_html}
       {banner_html}
