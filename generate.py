@@ -17,28 +17,52 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 # ====== CUSTOMIZE HERE ======
-# Male Tamil: "ta-IN-ValluvarNeural" | Female Tamil: "ta-IN-PallaviNeural"
-EDGE_VOICE = "ta-IN-ValluvarNeural"
-# Sarvam AI Tamil speakers (used automatically if SARVAM_API_KEY secret is set):
-# Male: "abhilash" / "karun" / "hitesh" | Female: "anushka" / "manisha" / "vidya"
-SARVAM_SPEAKER = "abhilash"
+WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
-# Consistent 3D animated theme across every scene
-CHARACTER_STYLE = (
-    "3D Pixar-style stylized cute orange-and-white cat software developer wearing modern "
-    "glasses and headphones in a cozy dark neon cyberpunk coding desk room with glowing monitors, "
-    "cinematic volumetric lighting, ultra detailed 3D animation render, vertical 9:16 composition, "
-    "NO text, NO letters, NO watermark"
-)
+# Edge-TTS Free Dual Voices (Teacher = calm deeper male, Student = bright youthful voice)
+TEACHER_EDGE_VOICE = "ta-IN-ValluvarNeural"
+STUDENT_EDGE_VOICE = "ta-IN-PallaviNeural"
+
+# Optional Sarvam AI Dual Voices (auto-used if SARVAM_API_KEY secret is set)
+TEACHER_SARVAM_SPEAKER = "abhilash"
+STUDENT_SARVAM_SPEAKER = "anushka"
 
 TARGET_MIN_SEC = 55.0
 TARGET_MAX_SEC = 60.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
-PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
 STATE_FILE = "history.json"
+
+# 3 consistent classroom camera angles matching your reference Reel
+CLASSROOM_BASE = (
+    "3D Pixar-style animated bright sunlit classroom, warm natural morning sunlight through large "
+    "side windows, wooden school desks, ceiling fan, green chalkboard on the back wall with faint "
+    "JavaScript code written in chalk, ultra-clean 3D movie render quality, vertical 9:16 portrait, "
+    "NO overlaid captions, NO watermark, NO random garbled letters"
+)
+
+SHOT_PROMPTS = {
+    "wide": (
+        f"{CLASSROOM_BASE}. Medium-wide shot: on the left stands a cute bipedal 3D orange-and-white "
+        "tabby cat teacher wearing round black glasses, black hoodie, and dark pants gesturing calmly "
+        "while teaching; on the right sits a cute 3D schoolboy student wearing round black glasses "
+        "and a yellow polo shirt at a wooden desk looking curious and attentive."
+    ),
+    "teacher": (
+        f"{CLASSROOM_BASE}. Medium close-up shot focusing on the cute bipedal 3D orange-and-white "
+        "tabby cat teacher wearing round black glasses and a black hoodie standing beside the "
+        "chalkboard, pointing upward with a friendly confident smile as if explaining a glowing code "
+        "concept; the schoolboy student in a yellow polo shirt is slightly visible on the right."
+    ),
+    "student": (
+        f"{CLASSROOM_BASE}. Medium shot focusing on the cute 3D schoolboy student wearing round "
+        "black glasses and a yellow polo shirt sitting at his wooden classroom desk with an open "
+        "notebook, looking surprised and excited with an aha expression while asking a question; "
+        "the orange-and-white tabby cat teacher in a black hoodie stands smiling on the left."
+    ),
+}
 
 ROADMAP = [
     "JavaScript Intro - Why JS is the heart of Full Stack",
@@ -99,7 +123,6 @@ def discover_gemini_models():
     image_preferred = [
         "gemini-2.5-flash-image",
         "gemini-2.5-flash-image-preview",
-        "gemini-3-pro-image-preview",
     ]
     text_found, image_found = [], []
     skip_text = (
@@ -133,11 +156,7 @@ def discover_gemini_models():
         out += [m for m in found if m not in out]
         return out
 
-    t_models = sort_models(text_found, text_preferred)
-    i_models = sort_models(image_found, image_preferred)
-    print("Text models:", t_models)
-    print("Image models:", i_models)
-    return t_models, i_models
+    return sort_models(text_found, text_preferred), sort_models(image_found, image_preferred)
 
 
 def parse_json_response(raw_text):
@@ -181,60 +200,62 @@ def call_gemini_json(prompt, text_models):
     raise RuntimeError("Gemini text failed: " + " | ".join(errors))
 
 
-def generate_storyboard(day_num, topic, next_topic, completed, text_models, length_hint=""):
+def generate_dialogue_script(day_num, topic, next_topic, completed, text_models, length_hint=""):
     extra_rule = f"\nIMPORTANT LENGTH ADJUSTMENT: {length_hint}\n" if length_hint else ""
     prompt = f"""
-You are a top Tamil Tech Instagram Reels director creating Day {day_num} of "Full Stack Developer Journey".
-Today's topic: {topic}
-Tomorrow's Day {day_num + 1} topic (for ending cliffhanger): {next_topic}
+You are writing a viral 55-60 second Tamil coding Reel in a 2-character classroom dialogue format:
+- "student": A curious, expressive beginner student who calls the teacher "சார்" (Sir), runs into relatable coding bugs/confusion, and reacts with excitement ("வாவ் சார்!", "ஓ, அப்புறம்?", "சார், இங்க error வந்துருச்சு!").
+- "teacher": A cool, calm, practical Cat Developer mentor ("Sir") who explains cleanly in friendly colloquial Tamil ("இல்லடா...", "ஃபர்ஸ்ட் இத செக் பண்ணு", "இதோ இந்த மாதிரி பண்ணணும்", "அவ்வளவுதான்!").
+
+Today's Day {day_num} Topic: {topic}
+Tomorrow's Day {day_num + 1} Teaser Topic: {next_topic}
 Already covered: {completed[-8:]}
 {extra_rule}
-Create an ultra-engaging, high-retention 6-scene animated Reel storyboard (total spoken duration: 55 to 60 seconds).
+STRICT TAMIL VOICE & TONE RULES:
+- 100% natural SPOKEN Chennai/Tamil Nadu conversational Tamil (பேச்சுத் தமிழ்) — NEVER formal bookish Tamil!
+- Keep common tech words clean in English (JavaScript, let, const, Array, Function, React, API, DOM, UI, Bug, Error, Return).
+- Make it a fast-paced 9 to 10 turn back-and-forth conversation starting IMMEDIATELY with the student's relatable problem hook ("சார், ...") — ZERO boring intro like "வணக்கம் நண்பர்களே"!
+- Total spoken words across ALL turns MUST be 115 to 132 words (so total speaking duration lands cleanly in 55-60 seconds).
+- Inside "text": plain spoken sentences ONLY. NO emojis, NO hashtags, NO code symbols like {{ }} ; < >.
 
-CRITICAL TAMIL VOICE FLOW RULES:
-- Write 100% natural, energetic SPOKEN conversational Tamil (பேச்சுத் தமிழ்) — NEVER formal bookish/newsreader Tamil!
-- Use friendly creator expressions like "வெயிட் பண்ணுங்க!", "நெஜமாவே இது தெரியாம தான் நிறைய பேர் தப்பு பண்றாங்க", "சிம்பிளா சொல்லணும்னா", "இப்ப இந்த கோட பாருங்க", "செம ஈஸி தானே?".
-- Keep short, punchy sentences with commas for natural breathing pauses.
-- Keep common tech words clean in English (JavaScript, let, const, React, API, Node.js, Array, Function, Bug).
-- NO emojis, NO hashtags, NO symbols like {{ }} ; < > inside "narration".
-- Total words across all 6 scenes' "narration" MUST be around 110 to 125 words (roughly 17-22 words per scene).
+VISUAL OVERLAYS (matching a clean classroom hologram style):
+- Use "overlay_type":
+  - "ui" for a crisp floating white UI/result card (2-3 short lines in "ui_lines", short "overlay_title")
+  - "code" for a clean floating dark VS Code hologram (3-5 crisp lines in "code_snippet", filename in "overlay_title" like "day_{day_num:02d}.js")
+  - "summary" on the final recap turn (3 short arrow bullet points in "ui_lines" like "→ Point 1")
+  - "none" on quick reaction turns so the 3D characters shine cleanly
+- Use "banner_top" & "banner_sub" ONLY on 4-5 key hook/takeaway/teaser turns (short punchy ALL-CAPS English phrases like "VAR ≠ LET ≠ CONST 👀" and "DAY {day_num:02d} — JS VARIABLES", or final turn "DAY {day_num + 1}: ... 👀"). Leave them empty "" on other turns!
+- Set "ding": true on 4-5 key reveal/code/takeaway turns for a crisp bell chime SFX.
 
-EXACT 6 SCENES STRUCTURE:
-1. Scene 1 (card_type: "hook") — Scroll-stopping curiosity hook or shocking mistake!
-2. Scene 2 (card_type: "concept") — Relatable problem / core idea in simple words.
-3. Scene 3 (card_type: "code") — Clean 3 to 5 line real code snippet in "code_snippet".
-4. Scene 4 (card_type: "compare") — Real-life analogy or Wrong vs Right comparison ("left_label", "right_label").
-5. Scene 5 (card_type: "tip") — Pro developer / interview takeaway.
-6. Scene 6 (card_type: "teaser") — Cliffhanger teaser for Day {day_num + 1} ({next_topic}) + quick save & follow CTA.
-
-Return ONLY valid JSON with these exact keys:
+Return ONLY valid JSON:
 {{
-  "title": "Short Punchy English Title (3-5 words)",
-  "caption": "Engaging Tamil + English Instagram caption with Day {day_num}, quick bullet summary, CTA, and 10 Tamil coding hashtags",
-  "scenes": [
+  "title": "Short English Topic Title (3-5 words)",
+  "caption": "Engaging Tamil + English Instagram caption mentioning Day {day_num}, quick bullet takeaway, CTA to follow for Day {day_num + 1}, and 10 Tamil coding hashtags",
+  "turns": [
     {{
-      "card_type": "hook | concept | code | compare | tip | teaser",
-      "badge": "Short punchy badge e.g. STOP SCROLLING! or PRO TIP or DAY {day_num + 1} NEXT",
-      "card_title": "Short bold visual headline (English or Tamil, max 6 words)",
-      "card_subtitle": "Short punchy supporting line (max 10 words)",
-      "code_snippet": "Only for card_type=='code': 3-5 clean lines of JS/React/Node code, else empty string",
-      "left_label": "Only for card_type=='compare': short ❌ wrong/old point, else empty string",
-      "right_label": "Only for card_type=='compare': short ✅ right/pro point, else empty string",
-      "narration": "Natural spoken Tamil narration for this scene (17-22 words, NO emojis or code symbols)",
-      "image_prompt": "Specific visual action/emotion for our 3D animated character in this scene (English, 15-25 words, vibrant neon dark mood, NO text in image)"
+      "speaker": "student | teacher",
+      "shot": "wide | teacher | student",
+      "text": "Spoken conversational Tamil line (8-18 words, NO emojis or symbols)",
+      "overlay_type": "none | code | ui | summary",
+      "overlay_title": "Optional short title e.g. day_{day_num:02d}.js or Output Preview",
+      "code_snippet": "Only if overlay_type=='code': 3-5 clean lines of JS code",
+      "ui_lines": ["Only if overlay_type is 'ui' or 'summary': 2-3 short lines"],
+      "banner_top": "Optional bold hook/takeaway bar e.g. EMPTY CART ≠ BLANK SCREEN 👀",
+      "banner_sub": "Optional second bar e.g. DAY {day_num:02d} — FULL STACK JOURNEY",
+      "ding": true
     }}
   ]
 }}
 """
     data = call_gemini_json(prompt, text_models)
-    scenes = data.get("scenes", [])
-    if len(scenes) < 4:
-        raise RuntimeError(f"Storyboard returned too few scenes: {len(scenes)}")
-    data["scenes"] = scenes[:6]
+    turns = data.get("turns", [])
+    if len(turns) < 6:
+        raise RuntimeError(f"Script returned too few dialogue turns: {len(turns)}")
+    data["turns"] = turns[:11]
     return data
 
 
-# ================= IMAGE GENERATION (3D ANIMATED SCENES) =================
+# ================= 3D CLASSROOM SHOT GENERATION =================
 
 def fit_vertical(img, w=1080, h=1920):
     img = img.convert("RGB")
@@ -245,6 +266,15 @@ def fit_vertical(img, w=1080, h=1920):
     left = (nw - w) // 2
     top = (nh - h) // 2
     return img.crop((left, top, left + w, top + h))
+
+
+def crop_focus_from_wide(wide_img, focus="teacher"):
+    w, h = wide_img.size
+    cw, ch = int(w * 0.78), int(h * 0.78)
+    left = int(w * 0.02) if focus == "teacher" else int(w * 0.20)
+    top = int(h * 0.12)
+    cropped = wide_img.crop((left, top, left + cw, top + ch))
+    return cropped.resize((w, h), Image.LANCZOS)
 
 
 def try_gemini_image(full_prompt, image_models):
@@ -268,13 +298,12 @@ def try_gemini_image(full_prompt, image_models):
                             raw = base64.b64decode(inline["data"])
                             img = Image.open(io.BytesIO(raw))
                             if img.size[0] >= 256 and img.size[1] >= 256:
-                                print(f"  Generated 3D scene via Gemini ({model})")
+                                print(f"  Generated 3D classroom shot via Gemini ({model})")
                                 return fit_vertical(img)
                 elif res.status_code in (429, 403):
-                    print(f"  Gemini image quota/limit on {model} ({res.status_code})")
                     break
             except Exception as e:
-                print(f"  Gemini image error ({model}):", e)
+                print(f"  Gemini image warning ({model}):", e)
                 break
     return None
 
@@ -283,80 +312,86 @@ def try_pollinations_image(full_prompt, seed):
     encoded = quote(full_prompt, safe="")
     urls = [
         f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=flux&nologo=true&seed={seed}",
-        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=turbo&nologo=true&seed={seed + 11}",
+        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=turbo&nologo=true&seed={seed + 19}",
     ]
     for url in urls:
         for attempt in range(2):
             try:
-                res = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+                res = requests.get(url, timeout=65, headers={"User-Agent": "Mozilla/5.0"})
                 ctype = res.headers.get("Content-Type", "")
                 if res.status_code == 200 and "image" in ctype and len(res.content) > 15000:
                     img = Image.open(io.BytesIO(res.content))
                     if img.size[0] >= 300:
-                        print("  Generated 3D scene via Pollinations")
+                        print("  Generated 3D classroom shot via Pollinations")
                         return fit_vertical(img)
-                print(f"  Pollinations status={res.status_code} type={ctype[:30]} (retry)")
+                print(f"  Pollinations status={res.status_code} (retrying...)")
             except Exception as e:
-                print(f"  Pollinations attempt {attempt + 1} warning:", e)
-            time.sleep(6)
+                print(f"  Pollinations warning:", e)
+            time.sleep(8)
     return None
 
 
-def make_fallback_neon_art(scene_idx):
-    palettes = [
-        ((10, 14, 38), (92, 32, 168), (0, 224, 255)),
-        ((12, 24, 36), (18, 118, 156), (56, 255, 198)),
-        ((24, 12, 42), (168, 36, 128), (255, 196, 0)),
-        ((10, 22, 40), (38, 72, 188), (0, 245, 212)),
-        ((22, 16, 44), (120, 48, 210), (255, 108, 180)),
-        ((8, 18, 34), (24, 134, 168), (250, 204, 21)),
-    ]
-    c1, c2, glow = palettes[scene_idx % len(palettes)]
+def make_warm_classroom_fallback():
     w, h = 1080, 1920
-    img = Image.new("RGB", (w, h), c1)
+    img = Image.new("RGB", (w, h), (235, 224, 206))
     draw = ImageDraw.Draw(img, "RGBA")
+    # Warm sunlit wall gradient
     for y in range(0, h, 4):
         t = y / h
-        r = int(c1[0] * (1 - t) + c2[0] * t)
-        g = int(c1[1] * (1 - t) + c2[1] * t)
-        b = int(c1[2] * (1 - t) + c2[2] * t)
+        r = int(238 * (1 - t) + 198 * t)
+        g = int(226 * (1 - t) + 178 * t)
+        b = int(206 * (1 - t) + 150 * t)
         draw.rectangle([0, y, w, y + 4], fill=(r, g, b, 255))
-    for gx in range(0, w, 90):
-        draw.line([(gx, 0), (gx, h)], fill=(glow[0], glow[1], glow[2], 22), width=2)
-    for gy in range(0, h, 90):
-        draw.line([(0, gy), (w, gy)], fill=(glow[0], glow[1], glow[2], 22), width=2)
-    for radius, alpha in [(420, 26), (280, 38), (160, 52)]:
-        cx = 540 + (scene_idx % 2 * 160 - 80)
-        cy = 720
-        draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=(glow[0], glow[1], glow[2], alpha))
+    # Chalkboard frame + board
+    draw.rounded_rectangle([70, 320, 1010, 960], radius=24, fill=(92, 62, 38, 255))
+    draw.rounded_rectangle([94, 344, 986, 936], radius=14, fill=(32, 54, 44, 255))
+    # Desk surface at bottom
+    draw.polygon([(0, 1460), (1080, 1380), (1080, 1920), (0, 1920)], fill=(154, 114, 76, 255))
     return img
 
 
-def generate_scene_images(scenes, image_models):
-    paths = []
-    use_gemini_img = bool(image_models)
-    for i, sc in enumerate(scenes):
-        out_path = f"scene_bg_{i}.png"
-        full_prompt = f"{CHARACTER_STYLE}. Scene action: {sc.get('image_prompt', 'focused coding with glowing holographic JavaScript interface')}."
-        print(f"Generating 3D visual for Scene {i + 1}/{len(scenes)}...")
+def generate_classroom_shots(image_models):
+    shots = {}
+    use_gemini = bool(image_models)
+    base_seed = int(time.time())
+
+    # Generate only 3 consistent classroom angles (less rate-limiting, better character consistency)
+    for idx, key in enumerate(["wide", "teacher", "student"]):
+        print(f"Generating 3D classroom angle '{key}' ({idx + 1}/3)...")
         img = None
-        if use_gemini_img:
-            img = try_gemini_image(full_prompt, image_models)
+        if use_gemini:
+            img = try_gemini_image(SHOT_PROMPTS[key], image_models)
             if img is None:
-                use_gemini_img = False
+                use_gemini = False
         if img is None:
-            if i > 0:
-                time.sleep(6)  # Avoid free API burst rate-limit between scenes
-            img = try_pollinations_image(full_prompt, seed=int(time.time()) + i * 37)
-        if img is None:
-            print(f"  Using styled neon 3D grid fallback for scene {i + 1}")
-            img = make_fallback_neon_art(i)
-        img.save(out_path, "PNG")
-        paths.append(out_path)
+            if idx > 0:
+                time.sleep(8)
+            img = try_pollinations_image(SHOT_PROMPTS[key], seed=base_seed + idx * 53)
+        if img is not None:
+            shots[key] = img
+
+    # Smart fallback: reuse generated 3D classroom shot with left/right focus crop instead of plain art
+    if "wide" not in shots:
+        if shots:
+            shots["wide"] = next(iter(shots.values()))
+        else:
+            shots["wide"] = make_warm_classroom_fallback()
+    if "teacher" not in shots:
+        print("  Creating Cat Teacher focus crop from wide 3D classroom shot")
+        shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
+    if "student" not in shots:
+        print("  Creating Student focus crop from wide 3D classroom shot")
+        shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
+
+    paths = {}
+    for key, img in shots.items():
+        p = f"classroom_{key}.png"
+        img.save(p, "PNG")
+        paths[key] = p
     return paths
 
 
-# ================= NATURAL TAMIL VOICE + SUBTITLE TIMING =================
+# ================= 2-VOICE CONVERSATIONAL TAMIL SYNTHESIS =================
 
 def get_duration(path):
     out = subprocess.check_output(
@@ -376,7 +411,7 @@ def parse_timestamp(ts):
     return float(parts[0])
 
 
-def chunk_text_to_timed_pills(text, start_t, end_t, max_words=4):
+def chunk_text_to_pills(text, start_t, end_t, max_words=5):
     words = [w for w in text.strip().split() if w]
     if not words:
         return []
@@ -393,13 +428,12 @@ def chunk_text_to_timed_pills(text, start_t, end_t, max_words=4):
     return pills
 
 
-def parse_subtitles_file(sub_path, fallback_text, total_dur):
+def parse_subtitles(sub_path, fallback_text, total_dur):
     pills = []
     if os.path.exists(sub_path) and os.path.getsize(sub_path) > 10:
         with open(sub_path, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
-        blocks = re.split(r"\n\s*\n", content.strip())
-        for blk in blocks:
+        for blk in re.split(r"\n\s*\n", content.strip()):
             lines = [ln.strip() for ln in blk.splitlines() if ln.strip()]
             ts_idx = next((idx for idx, ln in enumerate(lines) if "-->" in ln), None)
             if ts_idx is None:
@@ -407,74 +441,63 @@ def parse_subtitles_file(sub_path, fallback_text, total_dur):
             m = re.match(r"([\d:,.]+)\s*-->\s*([\d:,.]+)", lines[ts_idx])
             if not m:
                 continue
-            s_t = parse_timestamp(m.group(1))
-            e_t = parse_timestamp(m.group(2))
-            txt = " ".join(lines[ts_idx + 1 :])
-            txt = re.sub(r"<[^>]+>", "", txt).strip()
+            s_t, e_t = parse_timestamp(m.group(1)), parse_timestamp(m.group(2))
+            txt = re.sub(r"<[^>]+>", "", " ".join(lines[ts_idx + 1 :])).strip()
             if txt and e_t > s_t:
-                pills.extend(chunk_text_to_timed_pills(txt, s_t, e_t, max_words=4))
+                pills.extend(chunk_text_to_pills(txt, s_t, e_t, max_words=5))
     if not pills:
-        pills = chunk_text_to_timed_pills(fallback_text, 0.05, max(0.3, total_dur - 0.05), max_words=4)
+        pills = chunk_text_to_pills(fallback_text, 0.04, max(0.3, total_dur - 0.04), max_words=5)
     return pills
 
 
-def synth_sarvam_scene(text, out_wav):
+def synth_sarvam_turn(text, speaker_role, out_wav):
     headers = {"api-subscription-key": SARVAM_API_KEY, "Content-Type": "application/json"}
-    attempts = [
-        {
-            "inputs": [text[:480]],
-            "target_language_code": "ta-IN",
-            "speaker": SARVAM_SPEAKER,
-            "pitch": 0,
-            "pace": 1.05,
-            "loudness": 1.25,
-            "speech_sample_rate": 22050,
-            "enable_preprocessing": True,
-            "model": "bulbul:v2",
-        },
-        {
-            "text": text[:480],
-            "target_language_code": "ta-IN",
-            "speaker": "shubh",
-            "pace": 1.05,
-            "model": "bulbul:v3",
-        },
-    ]
-    for body in attempts:
-        try:
-            res = requests.post("https://api.sarvam.ai/text-to-speech", headers=headers, json=body, timeout=45)
-            if res.status_code == 200:
-                audios = res.json().get("audios", [])
-                if audios:
-                    raw = base64.b64decode(audios[0])
-                    tmp_wav = out_wav + ".raw.wav"
-                    with open(tmp_wav, "wb") as f:
-                        f.write(raw)
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y", "-i", tmp_wav,
-                            "-af", "apad=pad_dur=0.16",
-                            "-ar", "44100", "-ac", "2", out_wav,
-                        ],
-                        check=True,
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-                    dur = get_duration(out_wav)
-                    pills = chunk_text_to_timed_pills(text, 0.05, max(0.3, dur - 0.16), max_words=4)
-                    return dur, pills
-        except Exception as e:
-            print("Sarvam TTS warning:", e)
+    is_student = speaker_role == "student"
+    sp = STUDENT_SARVAM_SPEAKER if is_student else TEACHER_SARVAM_SPEAKER
+    body = {
+        "inputs": [text[:480]],
+        "target_language_code": "ta-IN",
+        "speaker": sp,
+        "pitch": 0.05 if is_student else -0.04,
+        "pace": 1.09 if is_student else 1.05,
+        "loudness": 1.25,
+        "speech_sample_rate": 22050,
+        "enable_preprocessing": True,
+        "model": "bulbul:v2",
+    }
+    try:
+        res = requests.post("https://api.sarvam.ai/text-to-speech", headers=headers, json=body, timeout=45)
+        if res.status_code == 200 and res.json().get("audios"):
+            raw = base64.b64decode(res.json()["audios"][0])
+            tmp = out_wav + ".raw.wav"
+            with open(tmp, "wb") as f:
+                f.write(raw)
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", tmp, "-af", "apad=pad_dur=0.14", "-ar", "44100", "-ac", "2", out_wav],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            dur = get_duration(out_wav)
+            pills = chunk_text_to_pills(text, 0.04, max(0.3, dur - 0.14), max_words=5)
+            return dur, pills
+    except Exception as e:
+        print("Sarvam TTS warning:", e)
     return None, None
 
 
-def synth_edge_scene(text, out_wav, sub_path):
+def synth_edge_turn(text, speaker_role, out_wav, sub_path):
+    is_student = speaker_role == "student"
+    voice = STUDENT_EDGE_VOICE if is_student else TEACHER_EDGE_VOICE
+    rate = "+8%" if is_student else "+5%"
+    pitch = "+4Hz" if is_student else "-2Hz"
     tmp_mp3 = out_wav + ".mp3"
     subprocess.run(
         [
             "edge-tts",
-            "--voice", EDGE_VOICE,
-            "--rate=+4%",
+            "--voice", voice,
+            f"--rate={rate}",
+            f"--pitch={pitch}",
             "--text", text,
             "--write-media", tmp_mp3,
             "--write-subtitles", sub_path,
@@ -482,195 +505,129 @@ def synth_edge_scene(text, out_wav, sub_path):
         check=True,
     )
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", tmp_mp3,
-            "-af", "apad=pad_dur=0.16",
-            "-ar", "44100", "-ac", "2", out_wav,
-        ],
+        ["ffmpeg", "-y", "-i", tmp_mp3, "-af", "apad=pad_dur=0.13", "-ar", "44100", "-ac", "2", out_wav],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
     dur = get_duration(out_wav)
-    pills = parse_subtitles_file(sub_path, text, max(0.3, dur - 0.16))
+    pills = parse_subtitles(sub_path, text, max(0.3, dur - 0.13))
     return dur, pills
 
 
-def generate_scene_voices(scenes):
-    results = []
+def generate_dialogue_voices(turns):
+    items = []
     use_sarvam = bool(SARVAM_API_KEY)
     if use_sarvam:
-        print("SARVAM_API_KEY detected -> using Sarvam AI natural Tamil voice!")
+        print("SARVAM_API_KEY found -> using Sarvam AI 2-character natural Tamil voices!")
     else:
-        print("Using upgraded Edge-TTS conversational Tamil voice (add SARVAM_API_KEY secret anytime for studio AI voice).")
+        print("Using 2-character Edge-TTS Tamil voices (Cat Sir + Student).")
 
-    for i, sc in enumerate(scenes):
-        narration = re.sub(r"\s+", " ", sc.get("narration", "")).strip()
-        out_wav = f"scene_audio_{i}.wav"
-        sub_path = f"scene_sub_{i}.srt"
+    for i, turn in enumerate(turns):
+        role = "student" if turn.get("speaker") == "student" else "teacher"
+        text = re.sub(r"\s+", " ", turn.get("text", "")).strip()
+        out_wav = f"turn_audio_{i}.wav"
+        sub_path = f"turn_sub_{i}.srt"
         dur, pills = None, None
         if use_sarvam:
-            dur, pills = synth_sarvam_scene(narration, out_wav)
+            dur, pills = synth_sarvam_turn(text, role, out_wav)
             if dur is None:
-                print("Falling back to Edge-TTS...")
                 use_sarvam = False
         if dur is None:
-            dur, pills = synth_edge_scene(narration, out_wav, sub_path)
-        results.append({"wav": out_wav, "dur": dur, "pills": pills})
-    return results
+            dur, pills = synth_edge_turn(text, role, out_wav, sub_path)
+        items.append({"wav": out_wav, "dur": dur, "pills": pills, "speaker": role})
+    return items
 
 
 def gently_lock_duration(voice_items):
     total = sum(v["dur"] for v in voice_items)
-    print(f"Raw total Tamil voice duration: {total:.2f}s")
+    print(f"Raw dialogue duration: {total:.2f}s")
     if TARGET_MIN_SEC <= total <= TARGET_MAX_SEC:
         return voice_items
 
-    target = 57.5
-    tempo = max(0.92, min(1.09, total / target))
+    tempo = max(0.92, min(1.10, total / 57.5))
     if abs(tempo - 1.0) < 0.015:
         return voice_items
 
     print(f"Applying gentle natural tempo lock ({tempo:.3f}x) to hit 55-60s...")
     for i, item in enumerate(voice_items):
-        adj_wav = f"scene_audio_adj_{i}.wav"
+        adj = f"turn_audio_adj_{i}.wav"
         subprocess.run(
-            [
-                "ffmpeg", "-y", "-i", item["wav"],
-                "-af", f"atempo={tempo:.4f}",
-                "-ar", "44100", "-ac", "2", adj_wav,
-            ],
+            ["ffmpeg", "-y", "-i", item["wav"], "-af", f"atempo={tempo:.4f}", "-ar", "44100", "-ac", "2", adj],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        new_dur = get_duration(adj_wav)
-        new_pills = [(s / tempo, min(new_dur, e / tempo), txt) for (s, e, txt) in item["pills"]]
-        item["wav"] = adj_wav
+        new_dur = get_duration(adj)
+        item["wav"] = adj
         item["dur"] = new_dur
-        item["pills"] = new_pills
-
-    print(f"Locked total duration: {sum(v['dur'] for v in voice_items):.2f}s")
+        item["pills"] = [(s / tempo, min(new_dur, e / tempo), txt) for (s, e, txt) in item["pills"]]
+    print(f"Locked dialogue duration: {sum(v['dur'] for v in voice_items):.2f}s")
     return voice_items
 
 
-# ================= CHROMIUM ANIMATED CARDS & TAMIL SUBTITLES =================
+# ================= REFERENCE-STYLE HOLOGRAMS, BANNERS & CLEAN TAMIL SUBS =================
 
 BASE_CSS = """
-@import url('https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@700;800&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Tamil:wght@700;800&family=Outfit:wght@700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Tamil:wght@700;800&family=Outfit:wght@700;800;900&display=swap');
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
   width: 1080px;
   height: 1920px;
   background: transparent;
   overflow: hidden;
-  font-family: 'Noto Sans Tamil', 'Baloo Thambi 2', 'Outfit', 'Lohit Tamil', sans-serif;
+  font-family: 'Noto Sans Tamil', 'Outfit', 'Lohit Tamil', sans-serif;
 }
-.top-pill {
+.wm {
   position: absolute;
-  top: 74px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 34px;
-  border-radius: 999px;
-  background: rgba(8, 12, 26, 0.78);
-  border: 2px solid rgba(56, 189, 248, 0.65);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  color: #f8fafc;
-  font-family: 'Outfit', sans-serif;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  white-space: nowrap;
-}
-.top-pill .day {
-  background: linear-gradient(90deg, #facc15, #fb923c);
-  color: #090d16;
-  padding: 6px 18px;
-  border-radius: 999px;
-  font-weight: 900;
-}
-.card-wrap {
-  position: absolute;
-  left: 64px;
-  right: 64px;
-  top: 205px;
-}
-.glass-card {
-  background: linear-gradient(145deg, rgba(12, 18, 36, 0.84), rgba(18, 12, 42, 0.78));
-  border: 2px solid rgba(148, 163, 184, 0.35);
-  border-radius: 34px;
-  padding: 34px 38px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-.hook-card {
-  background: linear-gradient(135deg, rgba(220, 38, 38, 0.90), rgba(147, 51, 234, 0.88));
-  border: 3px solid #fde047;
-  box-shadow: 0 24px 70px rgba(220, 38, 38, 0.45);
-}
-.badge {
-  display: inline-block;
-  padding: 8px 22px;
-  border-radius: 999px;
-  background: #facc15;
-  color: #0b1120;
+  right: 48px;
+  top: 560px;
+  color: rgba(255, 255, 255, 0.72);
   font-family: 'Outfit', sans-serif;
   font-size: 24px;
-  font-weight: 900;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  margin-bottom: 18px;
-}
-.card-title {
-  color: #ffffff;
-  font-size: 50px;
   font-weight: 800;
-  line-height: 1.25;
-  text-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  letter-spacing: 1px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
 }
-.card-sub {
-  margin-top: 14px;
-  color: #cbd5e1;
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.35;
+.holo-wrap {
+  position: absolute;
+  left: 66px;
+  right: 66px;
+  top: 190px;
 }
-.vscode {
-  background: rgba(15, 20, 32, 0.94);
-  border: 2px solid rgba(56, 189, 248, 0.55);
-  border-radius: 28px;
+.vscode-holo {
+  background: rgba(18, 22, 31, 0.90);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 26px;
   overflow: hidden;
-  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 .vscode-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 26px;
-  background: rgba(30, 41, 59, 0.95);
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 16px 24px;
+  background: rgba(30, 36, 48, 0.94);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
-.dots { display: flex; gap: 12px; }
-.dot { width: 18px; height: 18px; border-radius: 50%; }
-.dot.r { background: #ef4444; }
-.dot.y { background: #facc15; }
-.dot.g { background: #22c55e; }
+.dots { display: flex; gap: 11px; }
+.dot { width: 16px; height: 16px; border-radius: 50%; }
+.dot.r { background: #ff5f56; }
+.dot.y { background: #ffbd2e; }
+.dot.g { background: #27c93f; }
 .fname {
-  color: #94a3b8;
+  color: #cbd5e1;
   font-family: 'JetBrains Mono', monospace;
   font-size: 24px;
   font-weight: 700;
 }
 .code-body {
-  padding: 30px 32px;
+  padding: 28px 32px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 31px;
   font-weight: 600;
   line-height: 1.55;
-  color: #e2e8f0;
+  color: #f1f5f9;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -678,53 +635,123 @@ html, body {
 .str { color: #4ade80; }
 .num { color: #fb923c; }
 .fn { color: #38bdf8; }
-.cmp-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-top: 22px;
+.ui-holo {
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 28px;
+  padding: 28px 34px;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35);
+  color: #0f172a;
 }
-.cmp-box {
-  padding: 24px;
-  border-radius: 24px;
-  font-size: 30px;
+.ui-head {
+  font-family: 'Outfit', sans-serif;
+  font-size: 28px;
+  font-weight: 900;
+  color: #16a34a;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 12px;
+}
+.ui-line {
+  font-size: 33px;
   font-weight: 800;
-  line-height: 1.35;
+  color: #1e293b;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+.summary-holo {
+  background: rgba(12, 16, 24, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 28px;
+  padding: 30px 36px;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
   color: #ffffff;
 }
-.cmp-bad {
-  background: rgba(220, 38, 38, 0.28);
-  border: 2px solid #f87171;
+.summary-head {
+  font-family: 'Outfit', sans-serif;
+  font-size: 40px;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 16px;
 }
-.cmp-good {
-  background: rgba(22, 163, 74, 0.28);
-  border: 2px solid #4ade80;
+.summary-line {
+  font-size: 33px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.5;
+  margin-top: 8px;
 }
-.sub-container {
+.banner-area {
+  position: absolute;
+  left: 52px;
+  right: 52px;
+  bottom: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.bar-main {
+  background: rgba(0, 0, 0, 0.88);
+  color: #ffffff;
+  font-family: 'Outfit', 'Noto Sans Tamil', sans-serif;
+  font-size: 46px;
+  font-weight: 900;
+  padding: 14px 30px;
+  border-radius: 14px;
+  text-align: center;
+  letter-spacing: 0.6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+.bar-sub {
+  background: rgba(0, 0, 0, 0.82);
+  color: #f8fafc;
+  font-family: 'Outfit', 'Noto Sans Tamil', sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+  padding: 10px 26px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.sub-wrap {
   position: absolute;
   left: 54px;
   right: 54px;
-  bottom: 270px;
+  bottom: 245px;
   display: flex;
   justify-content: center;
 }
-.sub-pill {
-  background: rgba(6, 10, 22, 0.86);
-  border: 3px solid rgba(250, 204, 21, 0.92);
-  border-radius: 30px;
-  padding: 22px 36px;
-  text-align: center;
-  font-size: 48px;
+.sub-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(10, 12, 18, 0.78);
+  border-radius: 22px;
+  padding: 16px 30px;
+  color: #ffffff;
+  font-size: 42px;
   font-weight: 800;
   line-height: 1.38;
-  color: #ffffff;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.78);
-  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.9);
-  max-width: 970px;
+  text-align: center;
+  max-width: 960px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
-.sub-pill .hi {
-  color: #fde047;
+.sp-tag {
+  font-family: 'Outfit', sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  padding: 6px 14px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  letter-spacing: 0.8px;
 }
+.sp-sir { background: #facc15; color: #0b1120; }
+.sp-stu { background: #38bdf8; color: #0b1120; }
+.hi { color: #fde047; }
 """
 
 
@@ -736,80 +763,93 @@ def highlight_code_html(code_text):
         r'<span class="kw">\1</span>',
         esc,
     )
-    esc = re.sub(r'\b(console|log|fetch|map|filter|reduce|useState|useEffect|Promise)\b', r'<span class="fn">\1</span>', esc)
+    esc = re.sub(r'\b(console|log|fetch|map|filter|reduce|useState|useEffect|Promise|document|querySelector)\b', r'<span class="fn">\1</span>', esc)
     esc = re.sub(r'\b(\d+)\b', r'<span class="num">\1</span>', esc)
     return esc
 
 
-def build_card_html(day_num, sc):
-    ctype = sc.get("card_type", "concept")
-    badge = html.escape(sc.get("badge", f"DAY {day_num:02d}"))
-    title = html.escape(sc.get("card_title", ""))
-    sub = html.escape(sc.get("card_subtitle", ""))
-    code = sc.get("code_snippet", "").strip()
+def build_turn_card_html(day_num, turn):
+    otype = turn.get("overlay_type", "none")
+    otitle = html.escape(turn.get("overlay_title") or f"day_{day_num:02d}.js")
+    code = (turn.get("code_snippet") or "").strip()
+    ui_lines = turn.get("ui_lines") or []
+    b_top = html.escape((turn.get("banner_top") or "").strip())
+    b_sub = html.escape((turn.get("banner_sub") or "").strip())
 
-    if ctype == "code" and code:
-        inner = f"""
-        <div class="vscode">
-          <div class="vscode-bar">
-            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
-            <div class="fname">day_{day_num:02d}.js</div>
-          </div>
-          <div class="code-body">{highlight_code_html(code)}</div>
-        </div>
-        """
-    elif ctype == "compare":
-        left = html.escape(sc.get("left_label") or "Common Mistake")
-        right = html.escape(sc.get("right_label") or "Pro Developer Way")
-        inner = f"""
-        <div class="glass-card">
-          <div class="badge">{badge}</div>
-          <div class="card-title">{title}</div>
-          <div class="cmp-grid">
-            <div class="cmp-box cmp-bad">❌ {left}</div>
-            <div class="cmp-box cmp-good">✅ {right}</div>
+    holo_html = ""
+    if otype == "code" and code:
+        holo_html = f"""
+        <div class="holo-wrap">
+          <div class="vscode-holo">
+            <div class="vscode-bar">
+              <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+              <div class="fname">{otitle}</div>
+            </div>
+            <div class="code-body">{highlight_code_html(code)}</div>
           </div>
         </div>
         """
-    else:
-        cls = "glass-card hook-card" if ctype == "hook" else "glass-card"
-        sub_html = f'<div class="card-sub">{sub}</div>' if sub else ""
-        inner = f"""
-        <div class="{cls}">
-          <div class="badge">{badge}</div>
-          <div class="card-title">{title}</div>
-          {sub_html}
+    elif otype == "ui" and ui_lines:
+        lines_html = "".join(f'<div class="ui-line">{html.escape(str(ln))}</div>' for ln in ui_lines[:3])
+        holo_html = f"""
+        <div class="holo-wrap">
+          <div class="ui-holo">
+            <div class="ui-head">{otitle}</div>
+            {lines_html}
+          </div>
         </div>
         """
+    elif otype == "summary" and ui_lines:
+        lines_html = "".join(f'<div class="summary-line">{html.escape(str(ln))}</div>' for ln in ui_lines[:4])
+        holo_html = f"""
+        <div class="holo-wrap">
+          <div class="summary-holo">
+            <div class="summary-head">DAY {day_num:02d} COMPLETE! 🔥</div>
+            {lines_html}
+          </div>
+        </div>
+        """
+
+    banner_html = ""
+    if b_top or b_sub:
+        top_div = f'<div class="bar-main">{b_top}</div>' if b_top else ""
+        sub_div = f'<div class="bar-sub">{b_sub}</div>' if b_sub else ""
+        banner_html = f'<div class="banner-area">{top_div}{sub_div}</div>'
 
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}</style></head>
     <body>
-      <div class="top-pill"><span class="day">DAY {day_num:02d}</span><span>FULL STACK JOURNEY</span></div>
-      <div class="card-wrap">{inner}</div>
+      <div class="wm">{html.escape(WATERMARK_HANDLE)}</div>
+      {holo_html}
+      {banner_html}
     </body></html>"""
 
 
-def build_subtitle_html(text):
+def build_subtitle_html(text, speaker_role):
     words = text.strip().split()
     styled = []
-    for idx, w in enumerate(words):
+    for w in words:
         ew = html.escape(w)
-        is_eng = bool(re.match(r"^[A-Za-z0-9_.#+-]+$", w.strip(".,!?")))
-        if is_eng or (len(words) >= 3 and idx == len(words) - 1):
+        if re.match(r"^[A-Za-z0-9_.#+-]+$", w.strip(".,!?")):
             styled.append(f'<span class="hi">{ew}</span>')
         else:
             styled.append(ew)
+    tag_cls = "sp-stu" if speaker_role == "student" else "sp-sir"
+    tag_lbl = "STUDENT" if speaker_role == "student" else "SIR"
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{BASE_CSS}</style></head>
     <body>
-      <div class="sub-container"><div class="sub-pill">{' '.join(styled)}</div></div>
+      <div class="sub-wrap">
+        <div class="sub-box">
+          <span class="sp-tag {tag_cls}">{tag_lbl}</span>
+          <span>{' '.join(styled)}</span>
+        </div>
+      </div>
     </body></html>"""
 
 
-def render_all_overlays(day_num, scenes, voice_items):
-    print("Rendering crisp Tamil subtitles & animated UI cards with Chromium...")
+def render_turn_overlays(day_num, turns, voice_items):
+    print("Rendering classroom holograms, hook banners & clean Tamil subtitles...")
     card_paths = []
-    sub_png_map = []
-
+    sub_map = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1080, "height": 1920})
@@ -822,113 +862,73 @@ def render_all_overlays(day_num, scenes, voice_items):
             page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
             page.screenshot(path=out_path, omit_background=True)
 
-        for i, sc in enumerate(scenes):
-            cpath = f"overlay_card_{i}.png"
-            snap(build_card_html(day_num, sc), cpath)
+        for i, turn in enumerate(turns):
+            cpath = f"turn_card_{i}.png"
+            snap(build_turn_card_html(day_num, turn), cpath)
             card_paths.append(cpath)
 
-            scene_subs = []
+            role = voice_items[i]["speaker"]
+            t_subs = []
             for j, (s_t, e_t, txt) in enumerate(voice_items[i]["pills"]):
-                spath = f"overlay_sub_{i}_{j}.png"
-                snap(build_subtitle_html(txt), spath)
-                scene_subs.append((s_t, e_t, spath))
-            sub_png_map.append(scene_subs)
+                spath = f"turn_sub_{i}_{j}.png"
+                snap(build_subtitle_html(txt, role), spath)
+                t_subs.append((s_t, e_t, spath))
+            sub_map.append(t_subs)
 
         browser.close()
-    return card_paths, sub_png_map
+    return card_paths, sub_map
 
 
-# ================= AMBIENT LO-FI BGM & TRANSITION SFX =================
+# ================= CRISP REFERENCE-STYLE "DING" CHIME SFX =================
 
-def write_stereo_wav(path, samples_l, samples_r, sr=44100):
-    with wave.open(path, "wb") as wf:
-        wf.setnchannels(2)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
-        frames = bytearray()
-        for l_val, r_val in zip(samples_l, samples_r):
-            li = max(-32767, min(32767, int(l_val * 32767)))
-            ri = max(-32767, min(32767, int(r_val * 32767)))
-            frames.extend(struct.pack("<hh", li, ri))
-        wf.writeframes(frames)
-
-
-def generate_bgm_and_sfx(total_dur, scene_starts, sr=44100):
+def generate_ding_track(total_dur, ding_times, sr=44100):
     n_samples = int(total_dur * sr) + sr
-    chords = [
-        [220.0, 261.63, 329.63, 392.0],
-        [174.61, 220.0, 261.63, 329.63],
-        [130.81, 196.0, 246.94, 329.63],
-        [196.0, 246.94, 293.66, 329.63],
-    ]
-    bgm_l = [0.0] * n_samples
-    bgm_r = [0.0] * n_samples
-    chord_len = 4.0
-    for idx in range(n_samples):
-        t = idx / sr
-        c_idx = int(t // chord_len) % len(chords)
-        c_pos = (t % chord_len) / chord_len
-        env = math.sin(math.pi * min(1.0, max(0.0, c_pos))) ** 0.35
-        fade = min(1.0, t / 1.5, max(0.0, (total_dur - t) / 1.5))
-        val_l, val_r = 0.0, 0.0
-        for f_i, freq in enumerate(chords[c_idx]):
-            s1 = math.sin(2 * math.pi * freq * t)
-            s2 = math.sin(2 * math.pi * (freq * 1.003) * t + 0.4)
-            val_l += s1 * (0.22 if f_i == 0 else 0.14)
-            val_r += s2 * (0.22 if f_i == 0 else 0.14)
-        beat_pos = t % 0.5
-        if beat_pos < 0.09:
-            kick = math.sin(2 * math.pi * (95.0 - 500.0 * beat_pos) * beat_pos) * math.exp(-beat_pos * 32.0) * 0.25
-            val_l += kick
-            val_r += kick
-        gain = 0.32 * env * fade
-        bgm_l[idx] = val_l * gain
-        bgm_r[idx] = val_r * gain
-
-    bgm_path = "bgm_synth.wav"
-    write_stereo_wav(bgm_path, bgm_l, bgm_r, sr)
-
-    sfx_l = [0.0] * n_samples
-    sfx_r = [0.0] * n_samples
-    for s_idx, st in enumerate(scene_starts):
-        start_i = int(st * sr)
-        dur_sfx = 0.24 if s_idx == 0 else 0.20
-        cnt = int(dur_sfx * sr)
+    buf = [0.0] * n_samples
+    for dt in ding_times:
+        start_i = int(dt * sr)
+        dur_s = 0.42
+        cnt = int(dur_s * sr)
         for k in range(cnt):
             pos = start_i + k
             if pos >= n_samples:
                 break
-            kt = k / sr
-            if s_idx == 0:
-                freq = 320.0 + 680.0 * (kt / dur_sfx)
-                amp = math.sin(math.pi * (kt / dur_sfx)) * math.exp(-kt * 10.0) * 0.55
-            else:
-                freq = 180.0 + 420.0 * (kt / dur_sfx)
-                amp = math.sin(math.pi * (kt / dur_sfx)) * math.exp(-kt * 12.0) * 0.40
-            sig = math.sin(2 * math.pi * freq * kt) * amp
-            sfx_l[pos] += sig
-            sfx_r[pos] += sig
+            t = k / sr
+            # Bright clean classroom notification bell chime (A5 + E6 harmonic)
+            env = min(1.0, t / 0.006) * math.exp(-t * 9.5)
+            sig = (
+                0.65 * math.sin(2 * math.pi * 880.0 * t)
+                + 0.35 * math.sin(2 * math.pi * 1760.0 * t)
+                + 0.15 * math.sin(2 * math.pi * 2637.0 * t)
+            ) * env * 0.42
+            buf[pos] = max(-0.95, min(0.95, buf[pos] + sig))
 
-    sfx_path = "sfx_track.wav"
-    write_stereo_wav(sfx_path, sfx_l, sfx_r, sr)
-    return bgm_path, sfx_path
+    out_wav = "ding_sfx.wav"
+    with wave.open(out_wav, "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        frames = bytearray()
+        for val in buf:
+            iv = max(-32767, min(32767, int(val * 32767)))
+            frames.extend(struct.pack("<hh", iv, iv))
+        wf.writeframes(frames)
+    return out_wav
 
 
-# ================= VIDEO COMPOSITING & FINAL MIX =================
+# ================= RENDER & FINAL ASSEMBLY =================
 
-def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
-    out_clip = f"scene_clip_{idx}.mp4"
-    frames = max(30, int(round(dur * 30)))
+def render_turn_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
+    out_clip = f"turn_clip_{idx}.mp4"
+    frames = max(15, int(round(dur * 30)))
 
-    motion = idx % 4
-    if motion == 0:
-        zp = f"zoompan=z='min(zoom+0.0007,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
-    elif motion == 1:
-        zp = f"zoompan=z='if(lte(on,1),1.15,max(1.0,zoom-0.0007))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
-    elif motion == 2:
-        zp = f"zoompan=z='1.12':x='(iw-iw/zoom)*min(1,on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps=30"
+    # Smooth subtle camera drift so each dialogue cut feels alive
+    m = idx % 3
+    if m == 0:
+        zp = f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
+    elif m == 1:
+        zp = f"zoompan=z='if(lte(on,1),1.10,max(1.0,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
     else:
-        zp = f"zoompan=z='1.12':x='(iw-iw/zoom)*max(0,1-on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps=30"
+        zp = f"zoompan=z='1.08':x='(iw-iw/zoom)*min(1,on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps=30"
 
     cmd = ["ffmpeg", "-y", "-i", bg_png, "-i", card_png]
     for _, _, spath in sub_entries:
@@ -937,10 +937,8 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
     cmd.extend(["-i", voice_wav])
 
     filters = [
-        f"[0:v]scale=1200:2134:force_original_aspect_ratio=increase,crop=1200:2134,"
-        f"{zp},eq=brightness=-0.10:contrast=1.10:saturation=1.12,"
-        f"fade=t=in:st=0:d=0.14[bg]",
-        "[bg][1:v]overlay=x=0:y='max(0,55*(1-t/0.24))':eof_action=repeat[v0]",
+        f"[0:v]scale=1180:2098:force_original_aspect_ratio=increase,crop=1180:2098,{zp}[bg]",
+        "[bg][1:v]overlay=x=0:y='max(0,26*(1-t/0.16))':eof_action=repeat[v0]",
     ]
     prev = "v0"
     for k, (s_t, e_t, _) in enumerate(sub_entries):
@@ -949,9 +947,7 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
         s_str = f"{max(0.0, s_t):.3f}"
         e_str = f"{min(dur, max(s_t + 0.08, e_t)):.3f}"
         filters.append(
-            f"[{prev}][{in_i}:v]overlay=x=0:"
-            f"y='max(0,22*(1-(t-{s_str})/0.10))':"
-            f"enable='between(t,{s_str},{e_str})':eof_action=repeat[{nxt}]"
+            f"[{prev}][{in_i}:v]overlay=x=0:y=0:enable='between(t,{s_str},{e_str})':eof_action=repeat[{nxt}]"
         )
         prev = nxt
 
@@ -975,17 +971,18 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
     return out_clip
 
 
-def assemble_final_reel(scene_clips, scene_durs, output_path):
-    total_dur = sum(scene_durs)
-    scene_starts = []
+def assemble_final_reel(turn_clips, turn_durs, turns, output_path):
+    total_dur = sum(turn_durs)
+    ding_times = []
     cur = 0.0
-    for d in scene_durs:
-        scene_starts.append(cur)
+    for d, tr in zip(turn_durs, turns):
+        if tr.get("ding") or tr.get("banner_top"):
+            ding_times.append(cur + 0.12)
         cur += d
 
     concat_list = "clips_concat.txt"
     with open(concat_list, "w", encoding="utf-8") as f:
-        for cp in scene_clips:
+        for cp in turn_clips:
             f.write(f"file '{os.path.abspath(cp)}'\n")
 
     raw_concat = "reel_raw.mp4"
@@ -994,43 +991,46 @@ def assemble_final_reel(scene_clips, scene_durs, output_path):
         check=True,
     )
 
-    synth_bgm, sfx_path = generate_bgm_and_sfx(total_dur, scene_starts)
-    bgm_input = "bgm.mp3" if os.path.exists("bgm.mp3") else synth_bgm
+    ding_wav = generate_ding_track(total_dur, ding_times)
+    has_custom_bgm = os.path.exists("bgm.mp3")
 
-    filter_complex = (
-        f"color=c=0x38bdf8:s=1080x12:r=30:d={total_dur:.3f}[bar];"
-        f"[0:v][bar]overlay=x='-w+w*(t/{total_dur:.3f})':y=0:shortest=1[vout];"
-        "[0:a]highpass=f=85,lowpass=f=12500,"
-        "acompressor=threshold=-18dB:ratio=3:attack=5:release=60,"
-        "loudnorm=I=-15:TP=-1.5:LRA=11[voice];"
-        "[1:a]volume=0.14[bgm];"
-        "[2:a]volume=0.30[sfx];"
-        "[voice][bgm][sfx]amix=inputs=3:duration=first:dropout_transition=2:normalize=0[aout]"
-    )
+    if has_custom_bgm:
+        filter_complex = (
+            "[0:a]highpass=f=85,lowpass=f=13000,"
+            "acompressor=threshold=-18dB:ratio=2.8:attack=5:release=60,"
+            "loudnorm=I=-15:TP=-1.5:LRA=11[voice];"
+            "[1:a]volume=0.36[sfx];"
+            "[2:a]volume=0.06[bgm];"
+            "[voice][sfx][bgm]amix=inputs=3:duration=first:dropout_transition=2:normalize=0[aout]"
+        )
+        cmd = ["ffmpeg", "-y", "-i", raw_concat, "-i", ding_wav, "-stream_loop", "-1", "-i", "bgm.mp3"]
+    else:
+        filter_complex = (
+            "[0:a]highpass=f=85,lowpass=f=13000,"
+            "acompressor=threshold=-18dB:ratio=2.8:attack=5:release=60,"
+            "loudnorm=I=-15:TP=-1.5:LRA=11[voice];"
+            "[1:a]volume=0.36[sfx];"
+            "[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+        )
+        cmd = ["ffmpeg", "-y", "-i", raw_concat, "-i", ding_wav]
 
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-i", raw_concat,
-            "-stream_loop", "-1", "-i", bgm_input,
-            "-i", sfx_path,
-            "-filter_complex", filter_complex,
-            "-map", "[vout]",
-            "-map", "[aout]",
-            "-c:v", "libx264",
-            "-preset", "medium",
-            "-crf", "20",
-            "-pix_fmt", "yuv420p",
-            "-r", "30",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-ar", "44100",
-            "-t", "60",
-            "-movflags", "+faststart",
-            output_path,
-        ],
-        check=True,
-    )
+    cmd.extend([
+        "-filter_complex", filter_complex,
+        "-map", "0:v",
+        "-map", "[aout]",
+        "-c:v", "libx264",
+        "-preset", "medium",
+        "-crf", "20",
+        "-pix_fmt", "yuv420p",
+        "-r", "30",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-ar", "44100",
+        "-t", "60",
+        "-movflags", "+faststart",
+        output_path,
+    ])
+    subprocess.run(cmd, check=True)
 
 
 def main():
@@ -1052,48 +1052,51 @@ def main():
         else f"Next Full Stack Pro Concept (Day {day_num + 1})"
     )
 
-    print(f"Building Animated 3D Day {day_num}: {topic}")
+    print(f"Building Classroom Dialogue Day {day_num}: {topic}")
     text_models, image_models = discover_gemini_models()
 
-    data = generate_storyboard(day_num, topic, next_topic, completed, text_models)
-    voice_items = generate_scene_voices(data["scenes"])
+    data = generate_dialogue_script(day_num, topic, next_topic, completed, text_models)
+    voice_items = generate_dialogue_voices(data["turns"])
     total_dur = sum(v["dur"] for v in voice_items)
-    print(f"Pass 1 voice duration: {total_dur:.2f}s")
+    print(f"Pass 1 dialogue duration: {total_dur:.2f}s")
 
-    if total_dur < 50.0 or total_dur > 65.0:
+    if total_dur < 50.0 or total_dur > 66.0:
         hint = (
-            f"Previous script spoke for {total_dur:.1f}s which is TOO SHORT. Expand each scene narration naturally by 25% so total duration hits 56-59 seconds."
+            f"Previous dialogue was {total_dur:.1f}s (TOO SHORT). Add 25% more natural Tamil explanation across turns to hit 56-59s."
             if total_dur < 50.0
-            else f"Previous script spoke for {total_dur:.1f}s which is TOO LONG. Trim each scene narration naturally by 20% so total duration hits 56-59 seconds."
+            else f"Previous dialogue was {total_dur:.1f}s (TOO LONG). Trim 20% across turns so it stays punchy at 56-59s."
         )
-        print("Re-tuning Tamil script naturally for exact 55-60s flow...")
-        data = generate_storyboard(day_num, topic, next_topic, completed, text_models, length_hint=hint)
-        voice_items = generate_scene_voices(data["scenes"])
+        print("Re-tuning classroom dialogue naturally for 55-60s...")
+        data = generate_dialogue_script(day_num, topic, next_topic, completed, text_models, length_hint=hint)
+        voice_items = generate_dialogue_voices(data["turns"])
 
     voice_items = gently_lock_duration(voice_items)
-    scenes = data["scenes"]
+    turns = data["turns"]
 
-    bg_paths = generate_scene_images(scenes, image_models)
-    card_paths, sub_png_map = render_all_overlays(day_num, scenes, voice_items)
+    shot_paths = generate_classroom_shots(image_models)
+    card_paths, sub_map = render_turn_overlays(day_num, turns, voice_items)
 
-    scene_clips = []
-    scene_durs = []
-    for i in range(len(scenes)):
-        print(f"Rendering animated Scene {i + 1}/{len(scenes)} ({voice_items[i]['dur']:.2f}s)...")
-        clip = render_scene_clip(
+    turn_clips = []
+    turn_durs = []
+    for i, turn in enumerate(turns):
+        shot_key = turn.get("shot", "wide")
+        if shot_key not in shot_paths:
+            shot_key = "student" if turn.get("speaker") == "student" else "teacher"
+        print(f"Rendering Turn {i + 1}/{len(turns)} [{turn.get('speaker')}] ({voice_items[i]['dur']:.2f}s)...")
+        clip = render_turn_clip(
             i,
-            bg_paths[i],
+            shot_paths[shot_key],
             card_paths[i],
-            sub_png_map[i],
+            sub_map[i],
             voice_items[i]["wav"],
             voice_items[i]["dur"],
         )
-        scene_clips.append(clip)
-        scene_durs.append(voice_items[i]["dur"])
+        turn_clips.append(clip)
+        turn_durs.append(voice_items[i]["dur"])
 
     filename = f"reel_day{day_num}_{int(time.time())}.mp4"
-    print("Mixing final Reel with BGM, SFX & live progress bar...")
-    assemble_final_reel(scene_clips, scene_durs, filename)
+    print("Mixing final Classroom Reel with clean dialogue + ding SFX...")
+    assemble_final_reel(turn_clips, turn_durs, turns, filename)
 
     completed.append(f"Day {day_num}: {data['title']}")
     save_state({"day": day_num + 1, "completed": completed[-60:]})
@@ -1102,7 +1105,7 @@ def main():
     with open("latest_meta.json", "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
 
-    print("Saved animated Reel:", filename)
+    print("Saved Classroom Dialogue Reel:", filename)
 
 
 if __name__ == "__main__":
