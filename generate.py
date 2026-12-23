@@ -19,13 +19,14 @@ from playwright.sync_api import sync_playwright
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
-# Edge-TTS Free Dual Voices (Teacher = calm deeper male, Student = bright youthful voice)
-TEACHER_EDGE_VOICE = "ta-IN-ValluvarNeural"
-STUDENT_EDGE_VOICE = "ta-IN-PallaviNeural"
+# Sarvam AI Bulbul v3 Natural Tamil Voices (Male Sir + Youthful Male Student)
+SARVAM_MODEL = "bulbul:v3"
+TEACHER_SARVAM_SPEAKER = "gokul"   # Calm, trustworthy mentor
+STUDENT_SARVAM_SPEAKER = "rehan"   # Youthful, energetic student
 
-# Optional Sarvam AI Dual Voices (auto-used if SARVAM_API_KEY secret is set)
-TEACHER_SARVAM_SPEAKER = "abhilash"
-STUDENT_SARVAM_SPEAKER = "anushka"
+# Edge-TTS fallback (only used if SARVAM_API_KEY is missing/out of credits)
+TEACHER_EDGE_VOICE = "ta-IN-ValluvarNeural"
+STUDENT_EDGE_VOICE = "ta-IN-ValluvarNeural"
 
 TARGET_MIN_SEC = 55.0
 TARGET_MAX_SEC = 60.0
@@ -35,32 +36,26 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
 SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
 STATE_FILE = "history.json"
 
-# 3 consistent classroom camera angles matching your reference Reel
-CLASSROOM_BASE = (
-    "3D Pixar-style animated bright sunlit classroom, warm natural morning sunlight through large "
-    "side windows, wooden school desks, ceiling fan, green chalkboard on the back wall with faint "
-    "JavaScript code written in chalk, ultra-clean 3D movie render quality, vertical 9:16 portrait, "
-    "NO overlaid captions, NO watermark, NO random garbled letters"
-)
-
+# Character-FIRST prompts so Pollinations ALWAYS draws Cat Sir + Student Boy clearly
 SHOT_PROMPTS = {
     "wide": (
-        f"{CLASSROOM_BASE}. Medium-wide shot: on the left stands a cute bipedal 3D orange-and-white "
-        "tabby cat teacher wearing round black glasses, black hoodie, and dark pants gesturing calmly "
-        "while teaching; on the right sits a cute 3D schoolboy student wearing round black glasses "
-        "and a yellow polo shirt at a wooden desk looking curious and attentive."
+        "FOREGROUND SUBJECTS: two cute 3D Pixar animated characters in a bright sunlit classroom. "
+        "On the left stands a bipedal cute orange-and-white tabby cat teacher wearing round black glasses "
+        "and a black hoodie smiling while teaching. On the right sits a cute Indian schoolboy student "
+        "wearing round black glasses and a yellow polo shirt at a wooden desk looking curious. "
+        "Green chalkboard behind them, warm morning sunlight, Pixar 3D movie render, 9:16 portrait, NO text."
     ),
     "teacher": (
-        f"{CLASSROOM_BASE}. Medium close-up shot focusing on the cute bipedal 3D orange-and-white "
-        "tabby cat teacher wearing round black glasses and a black hoodie standing beside the "
-        "chalkboard, pointing upward with a friendly confident smile as if explaining a glowing code "
-        "concept; the schoolboy student in a yellow polo shirt is slightly visible on the right."
+        "CLOSE-UP 3D PIXAR CHARACTER PORTRAIT of a cute bipedal orange-and-white tabby cat teacher "
+        "wearing round black glasses and a black hoodie standing in a bright sunlit classroom, "
+        "smiling warmly and pointing up while explaining code. Green chalkboard in soft background, "
+        "cinematic warm daylight, Pixar 3D animation style, 9:16 vertical, NO text."
     ),
     "student": (
-        f"{CLASSROOM_BASE}. Medium shot focusing on the cute 3D schoolboy student wearing round "
-        "black glasses and a yellow polo shirt sitting at his wooden classroom desk with an open "
-        "notebook, looking surprised and excited with an aha expression while asking a question; "
-        "the orange-and-white tabby cat teacher in a black hoodie stands smiling on the left."
+        "CLOSE-UP 3D PIXAR CHARACTER PORTRAIT of a cute animated Indian schoolboy student wearing "
+        "round black glasses and a yellow polo shirt sitting at a wooden classroom desk with an open "
+        "notebook, excited surprised expression asking a question. Bright sunlit classroom background "
+        "with green chalkboard, warm morning sunlight, Pixar 3D movie render, 9:16 vertical, NO text."
     ),
 }
 
@@ -203,45 +198,45 @@ def call_gemini_json(prompt, text_models):
 def generate_dialogue_script(day_num, topic, next_topic, completed, text_models, length_hint=""):
     extra_rule = f"\nIMPORTANT LENGTH ADJUSTMENT: {length_hint}\n" if length_hint else ""
     prompt = f"""
-You are writing a viral 55-60 second Tamil coding Reel in a 2-character classroom dialogue format:
-- "student": A curious, expressive beginner student who calls the teacher "சார்" (Sir), runs into relatable coding bugs/confusion, and reacts with excitement ("வாவ் சார்!", "ஓ, அப்புறம்?", "சார், இங்க error வந்துருச்சு!").
-- "teacher": A cool, calm, practical Cat Developer mentor ("Sir") who explains cleanly in friendly colloquial Tamil ("இல்லடா...", "ஃபர்ஸ்ட் இத செக் பண்ணு", "இதோ இந்த மாதிரி பண்ணணும்", "அவ்வளவுதான்!").
+You are writing a viral 55-60 second Tamil coding Reel in a fast 2-character classroom dialogue format:
+- "student": A curious, funny college guy who calls the teacher "சார்" (Sir), gets confused by coding bugs, and reacts naturally ("சார், ஒரே கன்ஃப்யூஷனா இருக்கு!", "ஓ அப்படியா சார்?", "செம சார்!").
+- "teacher": A cool, chill Cat Developer mentor ("Sir") who explains practically in super casual Chennai/Tamil Nadu spoken Tamil ("அட சிம்பிள் டா!", "ஃபர்ஸ்ட் இதப் பாரு", "வேல்யூ மாறிக்கிட்டே இருந்தா இதப் போடு", "அவ்வளவுதான் மேட்டர்!").
 
-Today's Day {day_num} Topic: {topic}
-Tomorrow's Day {day_num + 1} Teaser Topic: {next_topic}
+EXACT EPISODE INFO:
+- TODAY IS STRICTLY: DAY {day_num:02d} — {topic}
+- TOMORROW IS STRICTLY: DAY {day_num + 1:02d} — {next_topic}
+- NEVER mention any other day number!
 Already covered: {completed[-8:]}
 {extra_rule}
-STRICT TAMIL VOICE & TONE RULES:
-- 100% natural SPOKEN Chennai/Tamil Nadu conversational Tamil (பேச்சுத் தமிழ்) — NEVER formal bookish Tamil!
-- Keep common tech words clean in English (JavaScript, let, const, Array, Function, React, API, DOM, UI, Bug, Error, Return).
-- Make it a fast-paced 9 to 10 turn back-and-forth conversation starting IMMEDIATELY with the student's relatable problem hook ("சார், ...") — ZERO boring intro like "வணக்கம் நண்பர்களே"!
-- Total spoken words across ALL turns MUST be 115 to 132 words (so total speaking duration lands cleanly in 55-60 seconds).
-- Inside "text": plain spoken sentences ONLY. NO emojis, NO hashtags, NO code symbols like {{ }} ; < >.
+STRICT SPOKEN TAMIL RULES (CRITICAL FOR NATURAL VOICE):
+- Write 100% REAL COLLOQUIAL SPOKEN TAMIL (பேச்சுத் தமிழ்) like Tamil tech YouTubers talk!
+- STRICTLY FORBIDDEN bookish/textbook words: NEVER write "மதிப்பு", "மாறுகின்ற", "மாறவே கூடாத", "பயன்படுத்தவும்", "இதை ஞாபகம் வச்சுக்கோங்க".
+- INSTEAD write natural everyday spoken words: "வேல்யூ", "சேஞ்ச் ஆகுற", "மாத்தவே கூடாதுன்னா", "யூஸ் பண்ணு", "இத மட்டும் மைண்ட்ல வச்சுக்கோ டா".
+- Keep English tech terms in clean English script (JavaScript, let, const, Array, React, API, Bug, Error, UI, Code) so Sarvam AI pronounces code-mixed Tanglish naturally!
+- Start IMMEDIATELY on Turn 1 with the student's urgent hook ("சார், ...") — ZERO boring greeting!
+- 9 to 10 fast back-and-forth turns. Total words across ALL turns MUST be 115 to 132 words.
+- Plain spoken sentences ONLY inside "text" (NO emojis, NO hashtags, NO code symbols like {{ }} ; < >).
 
-VISUAL OVERLAYS (matching a clean classroom hologram style):
-- Use "overlay_type":
-  - "ui" for a crisp floating white UI/result card (2-3 short lines in "ui_lines", short "overlay_title")
-  - "code" for a clean floating dark VS Code hologram (3-5 crisp lines in "code_snippet", filename in "overlay_title" like "day_{day_num:02d}.js")
-  - "summary" on the final recap turn (3 short arrow bullet points in "ui_lines" like "→ Point 1")
-  - "none" on quick reaction turns so the 3D characters shine cleanly
-- Use "banner_top" & "banner_sub" ONLY on 4-5 key hook/takeaway/teaser turns (short punchy ALL-CAPS English phrases like "VAR ≠ LET ≠ CONST 👀" and "DAY {day_num:02d} — JS VARIABLES", or final turn "DAY {day_num + 1}: ... 👀"). Leave them empty "" on other turns!
-- Set "ding": true on 4-5 key reveal/code/takeaway turns for a crisp bell chime SFX.
+VISUAL OVERLAYS:
+- "overlay_type": "code" (3-5 clean lines in "code_snippet"), "ui" (2-3 short lines in "ui_lines"), "summary" (ONLY on the second-to-last recap turn, 3 arrow bullets in "ui_lines"), or "none" on quick reaction turns.
+- "banner_top" & "banner_sub": Use on Turn 1 (hook + "DAY {day_num:02d} — <TOPIC>"), 2-3 key takeaway turns, and the final turn ("DAY {day_num + 1:02d}: <NEXT TOPIC> 👀" + "FOLLOW FOR DAILY TAMIL CODING"). Leave "" on other turns.
+- "ding": true on 4-5 key reveal/code/recap turns.
 
 Return ONLY valid JSON:
 {{
   "title": "Short English Topic Title (3-5 words)",
-  "caption": "Engaging Tamil + English Instagram caption mentioning Day {day_num}, quick bullet takeaway, CTA to follow for Day {day_num + 1}, and 10 Tamil coding hashtags",
+  "caption": "Engaging Tamil + English Instagram caption mentioning Day {day_num:02d}, 3 short bullet takeaways, CTA to follow for Day {day_num + 1:02d}, and 10 Tamil coding hashtags",
   "turns": [
     {{
       "speaker": "student | teacher",
       "shot": "wide | teacher | student",
-      "text": "Spoken conversational Tamil line (8-18 words, NO emojis or symbols)",
+      "text": "Natural spoken Tamil line (8-18 words, NO bookish Tamil, NO emojis/symbols)",
       "overlay_type": "none | code | ui | summary",
-      "overlay_title": "Optional short title e.g. day_{day_num:02d}.js or Output Preview",
-      "code_snippet": "Only if overlay_type=='code': 3-5 clean lines of JS code",
+      "overlay_title": "Optional filename e.g. day_{day_num:02d}.js or Output",
+      "code_snippet": "Only if overlay_type=='code': 3-5 clean lines of code",
       "ui_lines": ["Only if overlay_type is 'ui' or 'summary': 2-3 short lines"],
-      "banner_top": "Optional bold hook/takeaway bar e.g. EMPTY CART ≠ BLANK SCREEN 👀",
-      "banner_sub": "Optional second bar e.g. DAY {day_num:02d} — FULL STACK JOURNEY",
+      "banner_top": "Optional short bold hook/takeaway bar",
+      "banner_sub": "Optional second bar",
       "ding": true
     }}
   ]
@@ -252,10 +247,18 @@ Return ONLY valid JSON:
     if len(turns) < 6:
         raise RuntimeError(f"Script returned too few dialogue turns: {len(turns)}")
     data["turns"] = turns[:11]
+
+    # Enforce strict Day number on opening and closing banners so Gemini never drifts
+    short_topic = topic.split("-")[0].strip().upper()[:28]
+    short_next = next_topic.split("-")[0].strip().upper()[:28]
+    data["turns"][0]["banner_sub"] = f"DAY {day_num:02d} — {short_topic}"
+    data["turns"][-1]["banner_top"] = f"DAY {day_num + 1:02d}: {short_next} 👀"
+    if not data["turns"][-1].get("banner_sub"):
+        data["turns"][-1]["banner_sub"] = "FOLLOW FOR DAILY TAMIL CODING"
     return data
 
 
-# ================= 3D CLASSROOM SHOT GENERATION =================
+# ================= 3D CLASSROOM SHOT GENERATION / REPO ASSETS =================
 
 def fit_vertical(img, w=1080, h=1920):
     img = img.convert("RGB")
@@ -270,11 +273,22 @@ def fit_vertical(img, w=1080, h=1920):
 
 def crop_focus_from_wide(wide_img, focus="teacher"):
     w, h = wide_img.size
-    cw, ch = int(w * 0.78), int(h * 0.78)
-    left = int(w * 0.02) if focus == "teacher" else int(w * 0.20)
-    top = int(h * 0.12)
+    cw, ch = int(w * 0.76), int(h * 0.76)
+    left = int(w * 0.02) if focus == "teacher" else int(w * 0.22)
+    top = int(h * 0.14)
     cropped = wide_img.crop((left, top, left + cw, top + ch))
     return cropped.resize((w, h), Image.LANCZOS)
+
+
+def load_custom_repo_asset(key):
+    """If user uploads bg_wide.png / bg_teacher.png / bg_student.png to repo, use them directly!"""
+    for ext in ("png", "jpg", "jpeg", "webp"):
+        for folder in ("", "assets/"):
+            path = f"{folder}bg_{key}.{ext}"
+            if os.path.exists(path):
+                print(f"  Using your custom classroom image: {path}")
+                return fit_vertical(Image.open(path))
+    return None
 
 
 def try_gemini_image(full_prompt, image_models):
@@ -311,8 +325,8 @@ def try_gemini_image(full_prompt, image_models):
 def try_pollinations_image(full_prompt, seed):
     encoded = quote(full_prompt, safe="")
     urls = [
-        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=flux&nologo=true&seed={seed}",
-        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=turbo&nologo=true&seed={seed + 19}",
+        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1440&model=flux&nologo=true&seed={seed}",
+        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1440&model=turbo&nologo=true&seed={seed + 19}",
     ]
     for url in urls:
         for attempt in range(2):
@@ -322,11 +336,14 @@ def try_pollinations_image(full_prompt, seed):
                 if res.status_code == 200 and "image" in ctype and len(res.content) > 15000:
                     img = Image.open(io.BytesIO(res.content))
                     if img.size[0] >= 300:
-                        print("  Generated 3D classroom shot via Pollinations")
+                        # Crop bottom 8% to completely remove any pollinations.ai watermark
+                        iw, ih = img.size
+                        img = img.crop((0, 0, iw, int(ih * 0.92)))
+                        print("  Generated 3D classroom shot via Pollinations (watermark-free)")
                         return fit_vertical(img)
                 print(f"  Pollinations status={res.status_code} (retrying...)")
             except Exception as e:
-                print(f"  Pollinations warning:", e)
+                print("  Pollinations warning:", e)
             time.sleep(8)
     return None
 
@@ -335,28 +352,39 @@ def make_warm_classroom_fallback():
     w, h = 1080, 1920
     img = Image.new("RGB", (w, h), (235, 224, 206))
     draw = ImageDraw.Draw(img, "RGBA")
-    # Warm sunlit wall gradient
     for y in range(0, h, 4):
         t = y / h
         r = int(238 * (1 - t) + 198 * t)
         g = int(226 * (1 - t) + 178 * t)
         b = int(206 * (1 - t) + 150 * t)
         draw.rectangle([0, y, w, y + 4], fill=(r, g, b, 255))
-    # Chalkboard frame + board
     draw.rounded_rectangle([70, 320, 1010, 960], radius=24, fill=(92, 62, 38, 255))
     draw.rounded_rectangle([94, 344, 986, 936], radius=14, fill=(32, 54, 44, 255))
-    # Desk surface at bottom
     draw.polygon([(0, 1460), (1080, 1380), (1080, 1920), (0, 1920)], fill=(154, 114, 76, 255))
     return img
 
 
 def generate_classroom_shots(image_models):
     shots = {}
+    # 1. Check for user's own uploaded character classroom images first (best consistency!)
+    for key in ("wide", "teacher", "student"):
+        custom = load_custom_repo_asset(key)
+        if custom is not None:
+            shots[key] = custom
+
+    # If user uploaded at least bg_wide.png, derive missing close-ups cleanly from it
+    if "wide" in shots and len(shots) < 3:
+        if "teacher" not in shots:
+            shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
+        if "student" not in shots:
+            shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
+
+    # 2. Otherwise generate character-focused 3D classroom shots
     use_gemini = bool(image_models)
     base_seed = int(time.time())
-
-    # Generate only 3 consistent classroom angles (less rate-limiting, better character consistency)
     for idx, key in enumerate(["wide", "teacher", "student"]):
+        if key in shots:
+            continue
         print(f"Generating 3D classroom angle '{key}' ({idx + 1}/3)...")
         img = None
         if use_gemini:
@@ -370,17 +398,11 @@ def generate_classroom_shots(image_models):
         if img is not None:
             shots[key] = img
 
-    # Smart fallback: reuse generated 3D classroom shot with left/right focus crop instead of plain art
     if "wide" not in shots:
-        if shots:
-            shots["wide"] = next(iter(shots.values()))
-        else:
-            shots["wide"] = make_warm_classroom_fallback()
+        shots["wide"] = next(iter(shots.values())) if shots else make_warm_classroom_fallback()
     if "teacher" not in shots:
-        print("  Creating Cat Teacher focus crop from wide 3D classroom shot")
         shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
     if "student" not in shots:
-        print("  Creating Student focus crop from wide 3D classroom shot")
         shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
 
     paths = {}
@@ -391,7 +413,7 @@ def generate_classroom_shots(image_models):
     return paths
 
 
-# ================= 2-VOICE CONVERSATIONAL TAMIL SYNTHESIS =================
+# ================= SARVAM BULBUL V3 NATURAL TAMIL VOICE =================
 
 def get_duration(path):
     out = subprocess.check_output(
@@ -451,46 +473,54 @@ def parse_subtitles(sub_path, fallback_text, total_dur):
 
 
 def synth_sarvam_turn(text, speaker_role, out_wav):
-    headers = {"api-subscription-key": SARVAM_API_KEY, "Content-Type": "application/json"}
+    headers = {
+        "api-subscription-key": SARVAM_API_KEY,
+        "Content-Type": "application/json",
+    }
     is_student = speaker_role == "student"
     sp = STUDENT_SARVAM_SPEAKER if is_student else TEACHER_SARVAM_SPEAKER
     body = {
-        "inputs": [text[:480]],
-        "target_language_code": "ta-IN",
+        "text": text[:2400],
+        "language_code": "ta-IN",
+        "model": SARVAM_MODEL,
         "speaker": sp,
-        "pitch": 0.05 if is_student else -0.04,
-        "pace": 1.09 if is_student else 1.05,
+        "pace": 1.12 if is_student else 1.06,
+        "pitch": 0.08 if is_student else -0.05,
         "loudness": 1.25,
-        "speech_sample_rate": 22050,
+        "speech_sample_rate": 24000,
+        "output_audio_codec": "wav",
         "enable_preprocessing": True,
-        "model": "bulbul:v2",
     }
     try:
         res = requests.post("https://api.sarvam.ai/text-to-speech", headers=headers, json=body, timeout=45)
-        if res.status_code == 200 and res.json().get("audios"):
-            raw = base64.b64decode(res.json()["audios"][0])
-            tmp = out_wav + ".raw.wav"
-            with open(tmp, "wb") as f:
-                f.write(raw)
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", tmp, "-af", "apad=pad_dur=0.14", "-ar", "44100", "-ac", "2", out_wav],
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            dur = get_duration(out_wav)
-            pills = chunk_text_to_pills(text, 0.04, max(0.3, dur - 0.14), max_words=5)
-            return dur, pills
+        if res.status_code == 200:
+            audios = res.json().get("audios", [])
+            if audios:
+                raw = base64.b64decode(audios[0])
+                tmp = out_wav + ".raw.wav"
+                with open(tmp, "wb") as f:
+                    f.write(raw)
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", tmp, "-af", "apad=pad_dur=0.14", "-ar", "44100", "-ac", "2", out_wav],
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                dur = get_duration(out_wav)
+                pills = chunk_text_to_pills(text, 0.04, max(0.3, dur - 0.14), max_words=5)
+                print(f"  Sarvam {SARVAM_MODEL} [{sp}] OK -> {dur:.2f}s")
+                return dur, pills
+        print(f"  Sarvam API error HTTP {res.status_code}: {res.text[:300]}")
     except Exception as e:
-        print("Sarvam TTS warning:", e)
+        print("  Sarvam TTS exception:", e)
     return None, None
 
 
 def synth_edge_turn(text, speaker_role, out_wav, sub_path):
     is_student = speaker_role == "student"
     voice = STUDENT_EDGE_VOICE if is_student else TEACHER_EDGE_VOICE
-    rate = "+8%" if is_student else "+5%"
-    pitch = "+4Hz" if is_student else "-2Hz"
+    rate = "+10%" if is_student else "+5%"
+    pitch = "+14Hz" if is_student else "-3Hz"
     tmp_mp3 = out_wav + ".mp3"
     subprocess.run(
         [
@@ -519,9 +549,9 @@ def generate_dialogue_voices(turns):
     items = []
     use_sarvam = bool(SARVAM_API_KEY)
     if use_sarvam:
-        print("SARVAM_API_KEY found -> using Sarvam AI 2-character natural Tamil voices!")
+        print(f"SARVAM_API_KEY detected -> using Sarvam AI ({SARVAM_MODEL}: {TEACHER_SARVAM_SPEAKER} & {STUDENT_SARVAM_SPEAKER})!")
     else:
-        print("Using 2-character Edge-TTS Tamil voices (Cat Sir + Student).")
+        print("SARVAM_API_KEY not set -> falling back to Edge-TTS.")
 
     for i, turn in enumerate(turns):
         role = "student" if turn.get("speaker") == "student" else "teacher"
@@ -532,6 +562,7 @@ def generate_dialogue_voices(turns):
         if use_sarvam:
             dur, pills = synth_sarvam_turn(text, role, out_wav)
             if dur is None:
+                print("WARNING: Sarvam failed on this turn, falling back to Edge-TTS!")
                 use_sarvam = False
         if dur is None:
             dur, pills = synth_edge_turn(text, role, out_wav, sub_path)
@@ -566,7 +597,7 @@ def gently_lock_duration(voice_items):
     return voice_items
 
 
-# ================= REFERENCE-STYLE HOLOGRAMS, BANNERS & CLEAN TAMIL SUBS =================
+# ================= CLEAN HOLOGRAMS, FIXED SYNTAX HIGHLIGHT & TAMIL SUBS =================
 
 BASE_CSS = """
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Tamil:wght@700;800&family=Outfit:wght@700;800;900&display=swap');
@@ -581,22 +612,22 @@ html, body {
 .wm {
   position: absolute;
   right: 48px;
-  top: 560px;
-  color: rgba(255, 255, 255, 0.72);
+  top: 86px;
+  color: rgba(255, 255, 255, 0.78);
   font-family: 'Outfit', sans-serif;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: 1px;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
 }
 .holo-wrap {
   position: absolute;
   left: 66px;
   right: 66px;
-  top: 190px;
+  top: 165px;
 }
 .vscode-holo {
-  background: rgba(18, 22, 31, 0.90);
+  background: rgba(18, 22, 31, 0.92);
   border: 2px solid rgba(255, 255, 255, 0.22);
   border-radius: 26px;
   overflow: hidden;
@@ -607,7 +638,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 16px 24px;
-  background: rgba(30, 36, 48, 0.94);
+  background: rgba(30, 36, 48, 0.96);
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .dots { display: flex; gap: 11px; }
@@ -635,8 +666,9 @@ html, body {
 .str { color: #4ade80; }
 .num { color: #fb923c; }
 .fn { color: #38bdf8; }
+.cmt { color: #94a3b8; font-style: italic; }
 .ui-holo {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   border: 2px solid rgba(255, 255, 255, 0.95);
   border-radius: 28px;
   padding: 28px 34px;
@@ -662,7 +694,7 @@ html, body {
   margin-top: 8px;
 }
 .summary-holo {
-  background: rgba(12, 16, 24, 0.86);
+  background: rgba(12, 16, 24, 0.88);
   border: 2px solid rgba(255, 255, 255, 0.25);
   border-radius: 28px;
   padding: 30px 36px;
@@ -728,7 +760,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 14px;
-  background: rgba(10, 12, 18, 0.78);
+  background: rgba(10, 12, 18, 0.82);
   border-radius: 22px;
   padding: 16px 30px;
   color: #ffffff;
@@ -756,16 +788,33 @@ html, body {
 
 
 def highlight_code_html(code_text):
-    esc = html.escape(code_text.strip())
-    esc = re.sub(r'(&quot;[^&]*?&quot;|&#x27;[^&]*?&#x27;)', r'<span class="str">\1</span>', esc)
-    esc = re.sub(
-        r'\b(const|let|var|function|return|async|await|if|else|for|while|import|export|from|try|catch|new|class)\b',
-        r'<span class="kw">\1</span>',
-        esc,
+    """Single-pass safe tokenizer — never corrupts HTML span tags!"""
+    src = code_text.strip()
+    token_re = re.compile(
+        r'(//[^\n]*)'
+        r'|("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`)'
+        r'|\b(const|let|var|function|return|async|await|if|else|for|while|import|export|from|try|catch|new|class|true|false|null|undefined)\b'
+        r'|\b(console|log|fetch|map|filter|reduce|useState|useEffect|Promise|document|querySelector|JSON|parse|stringify)\b'
+        r'|\b(\d+(?:\.\d+)?)\b'
     )
-    esc = re.sub(r'\b(console|log|fetch|map|filter|reduce|useState|useEffect|Promise|document|querySelector)\b', r'<span class="fn">\1</span>', esc)
-    esc = re.sub(r'\b(\d+)\b', r'<span class="num">\1</span>', esc)
-    return esc
+    out = []
+    last = 0
+    for m in token_re.finditer(src):
+        out.append(html.escape(src[last : m.start()]))
+        tok = html.escape(m.group(0))
+        if m.group(1):
+            out.append(f'<span class="cmt">{tok}</span>')
+        elif m.group(2):
+            out.append(f'<span class="str">{tok}</span>')
+        elif m.group(3):
+            out.append(f'<span class="kw">{tok}</span>')
+        elif m.group(4):
+            out.append(f'<span class="fn">{tok}</span>')
+        else:
+            out.append(f'<span class="num">{tok}</span>')
+        last = m.end()
+    out.append(html.escape(src[last:]))
+    return "".join(out)
 
 
 def build_turn_card_html(day_num, turn):
@@ -879,7 +928,7 @@ def render_turn_overlays(day_num, turns, voice_items):
     return card_paths, sub_map
 
 
-# ================= CRISP REFERENCE-STYLE "DING" CHIME SFX =================
+# ================= CRISP "DING" CHIME SFX =================
 
 def generate_ding_track(total_dur, ding_times, sr=44100):
     n_samples = int(total_dur * sr) + sr
@@ -893,7 +942,6 @@ def generate_ding_track(total_dur, ding_times, sr=44100):
             if pos >= n_samples:
                 break
             t = k / sr
-            # Bright clean classroom notification bell chime (A5 + E6 harmonic)
             env = min(1.0, t / 0.006) * math.exp(-t * 9.5)
             sig = (
                 0.65 * math.sin(2 * math.pi * 880.0 * t)
@@ -921,7 +969,6 @@ def render_turn_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
     out_clip = f"turn_clip_{idx}.mp4"
     frames = max(15, int(round(dur * 30)))
 
-    # Smooth subtle camera drift so each dialogue cut feels alive
     m = idx % 3
     if m == 0:
         zp = f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
