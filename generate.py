@@ -46,6 +46,9 @@ TARGET_MAX_SEC = 60.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+IG_ACCESS_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
+IG_GRAPH_VERSION = "v26.0"
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
 
@@ -112,12 +115,178 @@ def load_state():
             data = json.load(f)
             if isinstance(data, dict) and "day" in data:
                 return data
-    return {"day": 1, "completed": []}
+    return {"day": 1, "completed": [], "analytics_log": []}
 
 
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
+
+
+# ================= INSTAGRAM REELS ANALYTICS FEEDBACK ENGINE =================
+
+def _extract_insight_value(row):
+    vals = row.get("values") or []
+    if vals and vals[0].get("value") is not None:
+        return vals[0]["value"]
+    total_val = row.get("total_value")
+    if isinstance(total_val, dict) and total_val.get("value") is not None:
+        return total_val["value"]
+    return None
+
+
+def _detect_ig_media_list():
+    if not IG_ACCESS_TOKEN or not IG_USER_ID:
+        print("Analytics skipped: IG_ACCESS_TOKEN or IG_USER_ID missing in generate step.")
+        return None, []
+
+    # Auto-detect whether token belongs to Facebook Login or Instagram Login
+    for host in ("graph.facebook.com", "graph.instagram.com"):
+        fields = (
+            "id,caption,timestamp,media_type,media_product_type,permalink"
+            if "facebook" in host
+            else "id,caption,timestamp,media_type,permalink"
+        )
+        url = f"https://{host}/{IG_GRAPH_VERSION}/{IG_USER_ID}/media"
+        try:
+            res = requests.get(
+                url,
+                params={"fields": fields, "limit": 8, "access_token": IG_ACCESS_TOKEN},
+                timeout=20,
+            )
+            if res.status_code == 200:
+                items = res.json().get("data", [])
+                reels = [
+                    m for m in items
+                    if m.get("media_product_type") == "REELS"
+                    or "/reel/" in (m.get("permalink") or "")
+                    or m.get("media_type") == "VIDEO"
+                ]
+                print(f"Analytics host connected: {host} ({len(reels)} recent Reels found)")
+                return host, reels[:5]
+        except Exception as e:
+            print(f"Analytics host check warning ({host}):", e)
+
+    print("Analytics skipped: could not read media list (check token/insights permission).")
+    return None, []
+
+
+def _fetch_media_insights(host, media_id):
+    metrics_data = {}
+    url = f"https://{host}/{IG_GRAPH_VERSION}/{media_id}/insights"
+    core = "views,reach,likes,comments,saved,shares,total_interactions"
+    try:
+        res = requests.get(
+            url, params={"metric": core, "access_token": IG_ACCESS_TOKEN}, timeout=20
+        )
+        if res.status_code == 200:
+            for row in res.json().get("data", []):
+                val = _extract_insight_value(row)
+                if val is not None:
+                    metrics_data[row["name"]] = val
+        else:
+            print(f"  Core insights HTTP {res.status_code} for {media_id}: {res.text[:160]}")
+    except Exception as e:
+        print(f"  Core insights warning for {media_id}:", e)
+
+    for extra_m in ("ig_reels_avg_watch_time", "reels_skip_rate"):
+        try:
+            res = requests.get(
+                url, params={"metric": extra_m, "access_token": IG_ACCESS_TOKEN}, timeout=15
+            )
+            if res.status_code == 200:
+                for row in res.json().get("data", []):
+                    val = _extract_insight_value(row)
+                    if val is not None:
+                        metrics_data[row["name"]] = val
+        except Exception:
+            pass
+    return metrics_data
+
+
+def fetch_recent_reels_analytics(state):
+    host, reels = _detect_ig_media_list()
+    if not host or not reels:
+        return "No recent Reel analytics available yet. Focus on a strong 3-second problem hook and clear code demo.", state
+
+    records = []
+    for m in reels:
+        ins = _fetch_media_insights(host, m["id"])
+        if not ins:
+            continue
+        cap_lines = (m.get("caption") or "").strip().splitlines()
+        cap_line = cap_lines[0][:70] if cap_lines else ""
+        views = ins.get("views", 0)
+        reach = ins.get("reach", 0)
+        raw_watch = ins.get("ig_reels_avg_watch_time")
+        avg_watch_s = (
+            round(raw_watch / 1000.0, 1)
+            if isinstance(raw_watch, (int, float)) and raw_watch > 180
+            else raw_watch
+        )
+        records.append({
+            "id": m["id"],
+            "timestamp": m.get("timestamp", ""),
+            "title_hint": cap_line,
+            "views": views,
+            "reach": reach,
+            "replay_ratio": round(views / reach, 2) if reach else 0,
+            "likes": ins.get("likes", 0),
+            "comments": ins.get("comments", 0),
+            "saved": ins.get("saved", 0),
+            "shares": ins.get("shares", 0),
+            "interactions": ins.get("total_interactions", 0),
+            "avg_watch_sec": avg_watch_s,
+            "skip_rate_3s": ins.get("reels_skip_rate"),
+        })
+
+    if not records:
+        return "Analytics returned empty (data may still be settling). Keep a sharp 3s hook and punchy dialogue.", state
+
+    records.sort(key=lambda r: r.get("timestamp", ""), reverse=True)
+    latest = records[0]
+    avg_views = sum(r["views"] for r in records) / len(records)
+    save_rate = (latest["saved"] / latest["views"] * 100) if latest["views"] else 0
+    share_rate = (latest["shares"] / latest["views"] * 100) if latest["views"] else 0
+
+    advice = []
+    skip_val = latest.get("skip_rate_3s")
+    if isinstance(skip_val, (int, float)) and skip_val >= 45:
+        advice.append("3s skip rate is HIGH -> open with an urgent relatable bug/mistake hook in under 2 seconds and zero preamble!")
+    if isinstance(latest.get("avg_watch_sec"), (int, float)) and latest["avg_watch_sec"] < 9:
+        advice.append("Avg watch time is LOW -> tighten each dialogue turn to 8-13 words with faster visual switches (ui/code/none).")
+    if save_rate >= 2.0:
+        advice.append("High SAVES -> viewers love bookmarkable cheat-sheets; include a crystal-clear code snippet + crisp summary card!")
+    elif share_rate < 0.8 and latest["views"] >= 50:
+        advice.append("Low SHARES -> include a relatable beginner mistake comparison and end with a quick 'share to your coding friend' line.")
+    if latest["views"] < avg_views * 0.7 and avg_views > 0:
+        advice.append("Yesterday underperformed your recent average -> use a bolder curiosity-gap banner title and stronger Day N+1 cliffhanger.")
+    if not advice:
+        advice.append("Performance is steady -> double down on relatable problem-first Tamil student doubts and fast teacher payoffs.")
+
+    print(
+        f"Latest Reel Analytics ({latest['id']}): views={latest['views']}, reach={latest['reach']}, "
+        f"saved={latest['saved']}, shares={latest['shares']}, watch={latest['avg_watch_sec']}s, skip={skip_val}"
+    )
+
+    summary = (
+        f"PREVIOUS REEL PERFORMANCE (use this to adapt today's hook, pacing, and overlay style):\n"
+        f"- Yesterday/Latest Reel: \"{latest['title_hint']}\" | views={latest['views']}, reach={latest['reach']}, "
+        f"replay_ratio={latest['replay_ratio']}x, likes={latest['likes']}, comments={latest['comments']}, "
+        f"saved={latest['saved']} ({save_rate:.1f}%), shares={latest['shares']} ({share_rate:.1f}%), "
+        f"avg_watch_sec={latest['avg_watch_sec']}, skip_rate_3s={skip_val}\n"
+        f"- Recent {len(records)}-Reel Avg Views: {avg_views:.0f}\n"
+        f"- Content Direction for Today: {' '.join(advice)}\n"
+    )
+
+    history_log = state.get("analytics_log", [])
+    history_log.append({
+        "checked_at": time.strftime("%Y-%m-%d %H:%M UTC"),
+        "latest": latest,
+        "avg_views": round(avg_views, 1),
+    })
+    state["analytics_log"] = history_log[-30:]
+    return summary, state
 
 
 def discover_gemini_models():
@@ -202,8 +371,11 @@ def call_gemini_json(prompt, text_models):
     raise RuntimeError("Gemini text failed: " + " | ".join(errors))
 
 
-def generate_dialogue_script(day_num, topic, next_topic, completed, text_models, length_hint=""):
+def generate_dialogue_script(
+    day_num, topic, next_topic, completed, text_models, analytics_context="", length_hint=""
+):
     extra_rule = f"\nIMPORTANT LENGTH ADJUSTMENT: {length_hint}\n" if length_hint else ""
+    analytics_block = f"\n{analytics_context}\n" if analytics_context else ""
     prompt = f"""
 You are writing a viral 55-60 second Tamil coding Reel in a fast 2-character classroom dialogue format:
 - "student": A curious, funny college guy who calls the teacher "சார்" (Sir), gets confused by coding bugs, and reacts naturally ("சார், ஒரே கன்ஃப்யூஷனா இருக்கு!", "ஓ அப்படியா சார்?", "செம சார்!").
@@ -214,7 +386,7 @@ EXACT EPISODE INFO:
 - TOMORROW IS STRICTLY: DAY {day_num + 1:02d} — {next_topic}
 - NEVER mention any other day number!
 Already covered: {completed[-8:]}
-{extra_rule}
+{analytics_block}{extra_rule}
 STRICT SPOKEN TAMIL RULES (CRITICAL FOR NATURAL VOICE):
 - Write 100% REAL COLLOQUIAL SPOKEN TAMIL (பேச்சுத் தமிழ்) like Tamil tech YouTubers talk!
 - STRICTLY FORBIDDEN bookish/textbook words: NEVER write "மதிப்பு", "மாறுகின்ற", "மாறவே கூடாத", "பயன்படுத்தவும்", "இதை ஞாபகம் வச்சுக்கோங்க".
@@ -1180,9 +1352,17 @@ def main():
     )
 
     print(f"Building Classroom Dialogue Day {day_num}: {topic}")
+    analytics_context, state = fetch_recent_reels_analytics(state)
     text_models, image_models = discover_gemini_models()
 
-    data = generate_dialogue_script(day_num, topic, next_topic, completed, text_models)
+    data = generate_dialogue_script(
+        day_num,
+        topic,
+        next_topic,
+        completed,
+        text_models,
+        analytics_context=analytics_context,
+    )
     voice_items = generate_dialogue_voices(data["turns"])
     total_dur = sum(v["dur"] for v in voice_items)
     print(f"Pass 1 dialogue duration: {total_dur:.2f}s")
@@ -1194,7 +1374,15 @@ def main():
             else f"Previous dialogue was {total_dur:.1f}s (TOO LONG). Trim 20% across turns so it stays punchy at 56-59s."
         )
         print("Re-tuning classroom dialogue naturally for 55-60s...")
-        data = generate_dialogue_script(day_num, topic, next_topic, completed, text_models, length_hint=hint)
+        data = generate_dialogue_script(
+            day_num,
+            topic,
+            next_topic,
+            completed,
+            text_models,
+            analytics_context=analytics_context,
+            length_hint=hint,
+        )
         voice_items = generate_dialogue_voices(data["turns"])
 
     voice_items = gently_lock_duration(voice_items)
@@ -1226,7 +1414,11 @@ def main():
     assemble_final_reel(turn_clips, turn_durs, turns, filename)
 
     completed.append(f"Day {day_num}: {data['title']}")
-    save_state({"day": day_num + 1, "completed": completed[-60:]})
+    save_state({
+        "day": day_num + 1,
+        "completed": completed[-60:],
+        "analytics_log": state.get("analytics_log", []),
+    })
 
     meta = {"filename": filename, "caption": data["caption"], "title": data["title"], "day": day_num}
     with open("latest_meta.json", "w", encoding="utf-8") as f:
