@@ -20,8 +20,11 @@ from playwright.sync_api import sync_playwright
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
 # Google AI Studio Speech (Gemini 3.8 TTS — uses your existing GEMINI_API_KEY!)
-# Browse & audition voices at: https://aistudio.google.com/generate-speech
-GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+GEMINI_TTS_MODELS = [
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+    "gemini-2.5-flash-tts",
+]
 
 # Your selected voices from AI Studio Playground:
 TEACHER_GEMINI_VOICE = "Brio"  # Speaker 1 (Cat Sir / Teacher)
@@ -38,7 +41,14 @@ STUDENT_STYLE = (
     "Warm, curious, expressive, slightly surprised and energetic, friendly everyday cadence."
 )
 
-# Last-resort fallback only if Gemini TTS hits free-tier rate limits
+# 3D Video Generation AI (fal.ai Image-to-Video — optional, activated if FAL_KEY secret is set)
+FAL_VIDEO_MODELS = [
+    "bytedance/seedance-2.5/image-to-video",
+    "fal-ai/bytedance/seedance/v1/pro/image-to-video",
+]
+FAL_CLIP_DURATION = "5"  # 5 seconds per animated angle (looped smoothly per turn)
+
+# Last-resort fallback only if all Gemini TTS models are completely exhausted
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
 
 TARGET_MIN_SEC = 55.0
@@ -46,13 +56,14 @@ TARGET_MAX_SEC = 60.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+FAL_KEY = os.environ.get("FAL_KEY", "").strip()
 IG_ACCESS_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
 IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
 IG_GRAPH_VERSION = "v26.0"
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
 
-# Character-FIRST prompts (used only if bg_wide.png / bg_teacher.png / bg_student.png are missing)
+# Character-FIRST prompts (used only if bg_wide.png / vid_wide.mp4 are missing)
 SHOT_PROMPTS = {
     "wide": (
         "FOREGROUND SUBJECTS: two cute 3D Pixar animated characters in a bright sunlit classroom. "
@@ -72,6 +83,25 @@ SHOT_PROMPTS = {
         "round black glasses and a yellow polo shirt sitting at a wooden classroom desk with an open "
         "notebook, excited surprised expression asking a question. Bright sunlit classroom background "
         "with green chalkboard, warm morning sunlight, Pixar 3D movie render, 9:16 vertical, NO text."
+    ),
+}
+
+VIDEO_MOTION_PROMPTS = {
+    "wide": (
+        "Smooth 3D Pixar animated classroom motion: the orange tabby cat teacher on the left talks warmly "
+        "with natural mouth movement, blinking eyes, and expressive hand gestures while explaining; the boy "
+        "student on the right listens attentively, nods slightly, and blinks naturally; gentle ceiling fan "
+        "spinning above and soft sunlit dust motes drifting. Subtle cinematic camera hold, consistent characters."
+    ),
+    "teacher": (
+        "Smooth 3D Pixar character animation: the orange tabby cat teacher in a black hoodie and round glasses "
+        "speaks naturally with expressive facial expressions, blinking eyes, ear twitch, and friendly mentoring "
+        "paw gestures explaining a coding concept. Warm sunlit classroom background, subtle camera motion."
+    ),
+    "student": (
+        "Smooth 3D Pixar character animation: the Indian schoolboy student in a yellow polo shirt and round glasses "
+        "reacts with curious raised eyebrows, natural blinking, talking and nodding excitedly at his wooden desk "
+        "with open notebook. Warm morning sunlight through classroom window, subtle camera motion."
     ),
 }
 
@@ -140,7 +170,6 @@ def _detect_ig_media_list():
         print("Analytics skipped: IG_ACCESS_TOKEN or IG_USER_ID missing in generate step.")
         return None, []
 
-    # Auto-detect whether token belongs to Facebook Login or Instagram Login
     for host in ("graph.facebook.com", "graph.instagram.com"):
         fields = (
             "id,caption,timestamp,media_type,media_product_type,permalink"
@@ -254,7 +283,7 @@ def fetch_recent_reels_analytics(state):
     if isinstance(skip_val, (int, float)) and skip_val >= 45:
         advice.append("3s skip rate is HIGH -> open with an urgent relatable bug/mistake hook in under 2 seconds and zero preamble!")
     if isinstance(latest.get("avg_watch_sec"), (int, float)) and latest["avg_watch_sec"] < 9:
-        advice.append("Avg watch time is LOW -> tighten each dialogue turn to 8-13 words with faster visual switches (ui/code/none).")
+        advice.append("Avg watch time is LOW -> tighten each dialogue turn to 10-15 words with faster visual switches (ui/code/none).")
     if save_rate >= 2.0:
         advice.append("High SAVES -> viewers love bookmarkable cheat-sheets; include a crystal-clear code snippet + crisp summary card!")
     elif share_rate < 0.8 and latest["views"] >= 50:
@@ -291,8 +320,8 @@ def fetch_recent_reels_analytics(state):
 
 def discover_gemini_models():
     text_preferred = [
-        "gemini-3.8-flash",
         "gemini-3-flash-preview",
+        "gemini-3.8-flash",
         "gemini-3.5-flash-lite",
         "gemini-3.6-flash",
         "gemini-flash-latest",
@@ -377,7 +406,7 @@ def generate_dialogue_script(
     extra_rule = f"\nIMPORTANT LENGTH ADJUSTMENT: {length_hint}\n" if length_hint else ""
     analytics_block = f"\n{analytics_context}\n" if analytics_context else ""
     prompt = f"""
-You are writing a viral 55-60 second Tamil coding Reel in a fast 2-character classroom dialogue format:
+You are writing a viral 55-60 second Tamil coding Reel in a crisp 8-turn 2-character classroom dialogue format:
 - "student": A curious, funny college guy who calls the teacher "சார்" (Sir), gets confused by coding bugs, and reacts naturally ("சார், ஒரே கன்ஃப்யூஷனா இருக்கு!", "ஓ அப்படியா சார்?", "செம சார்!").
 - "teacher": A cool, chill Cat Developer mentor ("Sir") who explains practically in super casual Chennai/Tamil Nadu spoken Tamil ("அட சிம்பிள் டா!", "ஃபர்ஸ்ட் இதப் பாரு", "வேல்யூ மாறிக்கிட்டே இருந்தா இதப் போடு", "அவ்வளவுதான் மேட்டர்!").
 
@@ -393,13 +422,13 @@ STRICT SPOKEN TAMIL RULES (CRITICAL FOR NATURAL VOICE):
 - INSTEAD write natural everyday spoken words: "வேல்யூ", "சேஞ்ச் ஆகுற", "மாத்தவே கூடாதுன்னா", "யூஸ் பண்ணு", "இத மட்டும் மைண்ட்ல வச்சுக்கோ டா".
 - Keep English tech terms in clean English script (JavaScript, let, const, Array, React, API, Bug, Error, UI, Code) so Gemini 3.8 TTS pronounces code-mixed Tanglish naturally!
 - Start IMMEDIATELY on Turn 1 with the student's urgent hook ("சார், ...") — ZERO boring greeting!
-- 9 to 10 fast back-and-forth turns. Total words across ALL turns MUST be 115 to 132 words.
+- Write EXACTLY 8 alternating turns (4 student + 4 teacher, ~14-18 words per turn). Total words across ALL 8 turns MUST be 115 to 132 words.
 - Plain spoken sentences ONLY inside "text" (NO emojis, NO hashtags, NO code symbols like {{ }} ; < >).
 
 VISUAL OVERLAYS:
-- "overlay_type": "code" (3-5 clean lines in "code_snippet"), "ui" (2-3 short lines in "ui_lines"), "summary" (ONLY on the second-to-last recap turn, 3 arrow bullets in "ui_lines"), or "none" on quick reaction turns.
-- "banner_top" & "banner_sub": Use on Turn 1 (hook + "DAY {day_num:02d} — <TOPIC>"), 2-3 key takeaway turns, and the final turn ("DAY {day_num + 1:02d}: <NEXT TOPIC> 👀" + "FOLLOW FOR DAILY TAMIL CODING"). Leave "" on other turns.
-- "ding": true on 4-5 key reveal/code/recap turns.
+- "overlay_type": "code" (3-5 clean lines in "code_snippet"), "ui" (2-3 short lines in "ui_lines"), "summary" (ONLY on Turn 7 recap, 3 arrow bullets in "ui_lines"), or "none" on quick reaction turns.
+- "banner_top" & "banner_sub": Use on Turn 1 (hook + "DAY {day_num:02d} — <TOPIC>"), 2 key takeaway turns, and Turn 8 ("DAY {day_num + 1:02d}: <NEXT TOPIC> 👀" + "FOLLOW FOR DAILY TAMIL CODING"). Leave "" on other turns.
+- "ding": true on 4 key reveal/code/recap turns.
 
 Return ONLY valid JSON:
 {{
@@ -409,7 +438,7 @@ Return ONLY valid JSON:
     {{
       "speaker": "student | teacher",
       "shot": "wide | teacher | student",
-      "text": "Natural spoken Tamil line (8-18 words, NO bookish Tamil, NO emojis/symbols)",
+      "text": "Natural spoken Tamil line (14-18 words, NO bookish Tamil, NO emojis/symbols)",
       "overlay_type": "none | code | ui | summary",
       "overlay_title": "Optional filename e.g. day_{day_num:02d}.js or Output",
       "code_snippet": "Only if overlay_type=='code': 3-5 clean lines of code",
@@ -423,11 +452,10 @@ Return ONLY valid JSON:
 """
     data = call_gemini_json(prompt, text_models)
     turns = data.get("turns", [])
-    if len(turns) < 6:
+    if len(turns) < 5:
         raise RuntimeError(f"Script returned too few dialogue turns: {len(turns)}")
-    data["turns"] = turns[:11]
+    data["turns"] = turns[:8]
 
-    # Enforce strict Day number on opening and closing banners so Gemini never drifts
     short_topic = topic.split("-")[0].strip().upper()[:28]
     short_next = next_topic.split("-")[0].strip().upper()[:28]
     data["turns"][0]["banner_sub"] = f"DAY {day_num:02d} — {short_topic}"
@@ -437,7 +465,7 @@ Return ONLY valid JSON:
     return data
 
 
-# ================= 3D CLASSROOM SHOT GENERATION / REPO ASSETS =================
+# ================= 3D CLASSROOM VIDEO & IMAGE PIPELINE =================
 
 def fit_vertical(img, w=1080, h=1920):
     img = img.convert("RGB")
@@ -453,15 +481,24 @@ def fit_vertical(img, w=1080, h=1920):
 def crop_focus_from_wide(wide_img, focus="teacher"):
     w, h = wide_img.size
     cw, ch = int(w * 0.62), int(h * 0.62)
-    # Teacher = Cat Sir on left | Student = Boy on right (clean chalkboard headroom above both)
     left = int(w * 0.02) if focus == "teacher" else int(w * 0.36)
     top = int(h * 0.25)
     cropped = wide_img.crop((left, top, left + cw, top + ch))
     return cropped.resize((w, h), Image.LANCZOS)
 
 
+def find_repo_video_asset(key):
+    """If user uploads vid_wide.mp4 / vid_teacher.mp4 / vid_student.mp4 (e.g. from Google Flow), use them directly!"""
+    for ext in ("mp4", "mov", "webm"):
+        for folder in ("", "assets/"):
+            path = f"{folder}vid_{key}.{ext}"
+            if os.path.exists(path) and os.path.getsize(path) > 50000:
+                print(f"  Using your 3D animated classroom video clip: {path}")
+                return path
+    return None
+
+
 def load_custom_repo_asset(key):
-    """If user uploads bg_wide.png / bg_teacher.png / bg_student.png to repo, use them directly!"""
     for ext in ("png", "jpg", "jpeg", "webp"):
         for folder in ("", "assets/"):
             path = f"{folder}bg_{key}.{ext}"
@@ -516,7 +553,6 @@ def try_pollinations_image(full_prompt, seed):
                 if res.status_code == 200 and "image" in ctype and len(res.content) > 15000:
                     img = Image.open(io.BytesIO(res.content))
                     if img.size[0] >= 300:
-                        # Crop bottom 8% to remove any pollinations.ai watermark
                         iw, ih = img.size
                         img = img.crop((0, 0, iw, int(ih * 0.92)))
                         print("  Generated 3D classroom shot via Pollinations (watermark-free)")
@@ -544,7 +580,86 @@ def make_warm_classroom_fallback():
     return img
 
 
-def generate_classroom_shots(image_models):
+def animate_image_via_fal(image_path, motion_prompt, out_mp4):
+    """Animates your exact classroom frame into real 3D moving video via fal.ai Image-to-Video."""
+    if not FAL_KEY:
+        return None
+    with open(image_path, "rb") as f:
+        b64_img = base64.b64encode(f.read()).decode("ascii")
+    data_uri = f"data:image/png;base64,{b64_img}"
+
+    headers = {
+        "Authorization": f"Key {FAL_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    for model_id in FAL_VIDEO_MODELS:
+        submit_url = f"https://queue.fal.run/{model_id}"
+        payload = {
+            "prompt": motion_prompt,
+            "image_url": data_uri,
+            "duration": FAL_CLIP_DURATION,
+            "resolution": "720p",
+            "aspect_ratio": "9:16",
+            "generate_audio": False,
+        }
+        try:
+            print(f"  Submitting 3D animation job to fal.ai ({model_id})...")
+            sub_res = requests.post(submit_url, headers=headers, json=payload, timeout=45)
+            if sub_res.status_code not in (200, 201, 202):
+                print(f"  fal.ai submit HTTP {sub_res.status_code}: {sub_res.text[:200]}")
+                continue
+            sub_data = sub_res.json()
+            status_url = sub_data.get("status_url")
+            response_url = sub_data.get("response_url")
+            if not status_url or not response_url:
+                req_id = sub_data.get("request_id")
+                status_url = f"https://queue.fal.run/{model_id}/requests/{req_id}/status"
+                response_url = f"https://queue.fal.run/{model_id}/requests/{req_id}"
+
+            for _ in range(45):  # Poll up to ~3.5 minutes
+                time.sleep(5)
+                st_res = requests.get(status_url, headers=headers, timeout=25)
+                if st_res.status_code == 200:
+                    st = st_res.json().get("status", "")
+                    if st == "COMPLETED":
+                        fin_res = requests.get(response_url, headers=headers, timeout=30)
+                        if fin_res.status_code != 200:
+                            print(f"  fal.ai result HTTP {fin_res.status_code}: {fin_res.text[:200]}")
+                            break
+                        fin_data = fin_res.json()
+                        vid_obj = fin_data.get("video") or fin_data.get("payload", {}).get("video") or {}
+                        vid_url = vid_obj.get("url")
+                        if vid_url:
+                            v_res = requests.get(vid_url, timeout=60)
+                            if v_res.status_code == 200 and len(v_res.content) > 50000:
+                                with open(out_mp4, "wb") as vf:
+                                    vf.write(v_res.content)
+                                print(f"  3D animated video clip ready via fal.ai -> {out_mp4}")
+                                return out_mp4
+                        print("  fal.ai completed without usable video URL.")
+                        break
+                    elif st in ("FAILED", "CANCELLED"):
+                        print(f"  fal.ai job status={st}")
+                        break
+        except Exception as e:
+            print(f"  fal.ai exception ({model_id}):", e)
+    return None
+
+
+def generate_classroom_media(image_models):
+    """Returns dict mapping 'wide'/'teacher'/'student' -> .mp4 video path (preferred) or .png image path."""
+    media = {}
+
+    # 1. Check pre-uploaded 3D animated video clips first (vid_wide.mp4, vid_teacher.mp4, vid_student.mp4)
+    for key in ("wide", "teacher", "student"):
+        vid_path = find_repo_video_asset(key)
+        if vid_path:
+            media[key] = vid_path
+    if len(media) == 3:
+        return media
+
+    # 2. Prepare base classroom still frames (bg_wide.png -> focus crops)
     shots = {}
     for key in ("wide", "teacher", "student"):
         custom = load_custom_repo_asset(key)
@@ -560,7 +675,7 @@ def generate_classroom_shots(image_models):
     use_gemini = bool(image_models)
     base_seed = int(time.time())
     for idx, key in enumerate(["wide", "teacher", "student"]):
-        if key in shots:
+        if key in shots or key in media:
             continue
         print(f"Generating 3D classroom angle '{key}' ({idx + 1}/3)...")
         img = None
@@ -575,19 +690,34 @@ def generate_classroom_shots(image_models):
         if img is not None:
             shots[key] = img
 
-    if "wide" not in shots:
+    if "wide" not in shots and "wide" not in media:
         shots["wide"] = next(iter(shots.values())) if shots else make_warm_classroom_fallback()
-    if "teacher" not in shots:
+    if "teacher" not in shots and "teacher" not in media:
         shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
-    if "student" not in shots:
+    if "student" not in shots and "student" not in media:
         shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
 
-    paths = {}
+    png_paths = {}
     for key, img in shots.items():
         p = f"classroom_{key}.png"
         img.save(p, "PNG")
-        paths[key] = p
-    return paths
+        png_paths[key] = p
+
+    # 3. If FAL_KEY is set, animate the base frames into real moving 3D video clips!
+    if FAL_KEY:
+        print("FAL_KEY detected -> generating real 3D animated classroom clips...")
+        for key in ("wide", "teacher", "student"):
+            if key in media:
+                continue
+            anim_mp4 = animate_image_via_fal(png_paths[key], VIDEO_MOTION_PROMPTS[key], f"classroom_{key}.mp4")
+            if anim_mp4:
+                media[key] = anim_mp4
+
+    for key in ("wide", "teacher", "student"):
+        if key not in media:
+            media[key] = png_paths[key]
+
+    return media
 
 
 # ================= GOOGLE AI STUDIO (GEMINI 3.8 TTS) NATURAL TAMIL VOICE =================
@@ -714,7 +844,8 @@ def synth_gemini_tts_turn(text, speaker_role, out_wav):
         for part_mode, voice_mode in variants:
             payload = build_tts_payload(text, style_desc, voice_name, part_mode, voice_mode)
             switch_model = False
-            for attempt in range(2):
+            # Backoff schedule [25s, 45s] waits out the 60s RPM window so we avoid mid-video Edge-TTS switches
+            for wait_s in [25, 45, 0]:
                 try:
                     res = requests.post(url, json=payload, timeout=60)
                     if res.status_code == 200:
@@ -733,22 +864,24 @@ def synth_gemini_tts_turn(text, speaker_role, out_wav):
                         print(f"  Gemini TTS {model}: 200 OK but no audio bytes found")
                         break
                     elif res.status_code == 429:
-                        wait_s = 12 if attempt == 0 else 0
-                        print(f"  Gemini TTS {model} HTTP 429 (rate limit), wait={wait_s}s: {res.text[:160]}")
-                        if wait_s:
-                            time.sleep(wait_s)
-                            continue
-                        switch_model = True
-                        break
+                        err_low = res.text.lower()
+                        is_hard_daily = "perday" in err_low or "per day" in err_low or "limit: 0" in err_low
+                        if is_hard_daily or wait_s == 0:
+                            print(f"  Gemini TTS {model} HTTP 429 quota exhausted, switching model...")
+                            switch_model = True
+                            break
+                        print(f"  Gemini TTS {model} HTTP 429 (RPM limit), waiting {wait_s}s for next window...")
+                        time.sleep(wait_s)
+                        continue
                     elif res.status_code == 404:
-                        print(f"  Gemini TTS {model} HTTP 404 (not available): {res.text[:160]}")
+                        print(f"  Gemini TTS {model} HTTP 404 (not available)")
                         switch_model = True
                         break
                     elif res.status_code == 400:
-                        print(f"  Gemini TTS {model} HTTP 400 ({part_mode}/{voice_mode}): {res.text[:180]}")
+                        print(f"  Gemini TTS {model} HTTP 400 ({part_mode}/{voice_mode}): {res.text[:160]}")
                         break
                     else:
-                        print(f"  Gemini TTS {model} HTTP {res.status_code}: {res.text[:180]}")
+                        print(f"  Gemini TTS {model} HTTP {res.status_code}: {res.text[:160]}")
                         switch_model = True
                         break
                 except Exception as e:
@@ -793,7 +926,7 @@ def generate_dialogue_voices(turns):
 
     for i, turn in enumerate(turns):
         if i > 0:
-            time.sleep(2.0)  # Gentle spacing for free-tier RPM limit
+            time.sleep(6.5)  # Keeps requests safely paced inside free-tier RPM limit
         role = "student" if turn.get("speaker") == "student" else "teacher"
         text = re.sub(r"\s+", " ", turn.get("text", "")).strip()
         out_wav = f"turn_audio_{i}.wav"
@@ -801,7 +934,7 @@ def generate_dialogue_voices(turns):
 
         dur, pills = synth_gemini_tts_turn(text, role, out_wav)
         if dur is None:
-            print(f"  WARNING: Gemini TTS failed on turn {i + 1}, using Edge-TTS fallback.")
+            print(f"  WARNING: All Gemini TTS models exhausted on turn {i + 1}, using Edge-TTS fallback.")
             dur, pills = synth_edge_turn(text, role, out_wav, sub_path)
         items.append({"wav": out_wav, "dur": dur, "pills": pills, "speaker": role})
     return items
@@ -1039,7 +1172,6 @@ html, body {
 
 
 def highlight_code_html(code_text):
-    """Single-pass safe tokenizer — never corrupts HTML span tags!"""
     src = code_text.strip()
     token_re = re.compile(
         r'(//[^\n]*)'
@@ -1217,26 +1349,33 @@ def generate_ding_track(total_dur, ding_times, sr=44100):
 
 # ================= RENDER & FINAL ASSEMBLY =================
 
-def render_turn_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
+def render_turn_clip(idx, bg_media, card_png, sub_entries, voice_wav, dur):
     out_clip = f"turn_clip_{idx}.mp4"
-    frames = max(15, int(round(dur * 30)))
+    is_video = bg_media.lower().endswith((".mp4", ".mov", ".webm"))
 
-    m = idx % 3
-    if m == 0:
-        zp = f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
-    elif m == 1:
-        zp = f"zoompan=z='if(lte(on,1),1.10,max(1.0,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
+    if is_video:
+        # Loop real 3D animated video smoothly without artificial 2D zoompan
+        cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", bg_media, "-i", card_png]
+        bg_filter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30[bg]"
     else:
-        zp = f"zoompan=z='1.08':x='(iw-iw/zoom)*min(1,on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps=30"
+        frames = max(15, int(round(dur * 30)))
+        m = idx % 3
+        if m == 0:
+            zp = f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
+        elif m == 1:
+            zp = f"zoompan=z='if(lte(on,1),1.10,max(1.0,zoom-0.0006))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
+        else:
+            zp = f"zoompan=z='1.08':x='(iw-iw/zoom)*min(1,on/{frames})':y='(ih-ih/zoom)/2':d={frames}:s=1080x1920:fps=30"
+        cmd = ["ffmpeg", "-y", "-i", bg_media, "-i", card_png]
+        bg_filter = f"[0:v]scale=1180:2098:force_original_aspect_ratio=increase,crop=1180:2098,{zp}[bg]"
 
-    cmd = ["ffmpeg", "-y", "-i", bg_png, "-i", card_png]
     for _, _, spath in sub_entries:
         cmd.extend(["-i", spath])
     audio_idx = 2 + len(sub_entries)
     cmd.extend(["-i", voice_wav])
 
     filters = [
-        f"[0:v]scale=1180:2098:force_original_aspect_ratio=increase,crop=1180:2098,{zp}[bg]",
+        bg_filter,
         "[bg][1:v]overlay=x=0:y='max(0,26*(1-t/0.16))':eof_action=repeat[v0]",
     ]
     prev = "v0"
@@ -1388,19 +1527,19 @@ def main():
     voice_items = gently_lock_duration(voice_items)
     turns = data["turns"]
 
-    shot_paths = generate_classroom_shots(image_models)
+    media_paths = generate_classroom_media(image_models)
     card_paths, sub_map = render_turn_overlays(day_num, turns, voice_items)
 
     turn_clips = []
     turn_durs = []
     for i, turn in enumerate(turns):
         shot_key = turn.get("shot", "wide")
-        if shot_key not in shot_paths:
+        if shot_key not in media_paths:
             shot_key = "student" if turn.get("speaker") == "student" else "teacher"
         print(f"Rendering Turn {i + 1}/{len(turns)} [{turn.get('speaker')}] ({voice_items[i]['dur']:.2f}s)...")
         clip = render_turn_clip(
             i,
-            shot_paths[shot_key],
+            media_paths[shot_key],
             card_paths[i],
             sub_map[i],
             voice_items[i]["wav"],
