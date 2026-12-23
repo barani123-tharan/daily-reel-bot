@@ -1,6 +1,6 @@
 {
-  "filename": "reel_day2_1798014795.mp4",
-  "caption": "Confused about var vs let vs const? 🤯 Here is the simplest way to understand them in Tamil! 🔥\n\n✅ Day 02: JS Variables explained\n🔹 Use 'let' for values that change\n🔹 Use 'const' for fixed values\n🔹 Stop using 'var' altogether!\n\nFollow for Day 03: JavaScript Data Types! 🚀\n\n#javascript #tamilcoding #codingintamil #webdevelopment #learntocode #jsvariables #tamiltech #softwareengineer #programmerslife #codingtips",
-  "title": "JavaScript Variables Made Simple",
-  "day": 2
+  "filename": "reel_day3_1798016562.mp4",
+  "caption": "Day 03: JavaScript Data Types explained simply! 🚀\n\n✅ Primitive types like Number and String copy values.\n✅ Reference types like Array and Object copy memory addresses.\n✅ Changing one reference variable will affect the other!\n\nFollow for Day 04: JS Operators and == vs === difference! 🔥\n\n#javascript #tamilcoding #webdevelopment #datatyps #jsforbeginners #learntocode #tamiltech #codewithtamil #codingreels #fullstacktamil",
+  "title": "JS Primitive vs Reference Explained",
+  "day": 3
 }
