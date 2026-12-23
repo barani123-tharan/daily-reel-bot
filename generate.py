@@ -6,39 +6,85 @@ import time
 import requests
 
 # ====== CUSTOMIZE HERE ======
-NICHE = "deep life lessons, mindset, and self-improvement quotes"
-LANGUAGE = "English"              # Tamil venumna "Tamil" nu maathunga
-VOICE = "en-IN-PrabhatNeural"     # Tamil-ku "ta-IN-ValluvarNeural" or "ta-IN-PallaviNeural"
+# Male Tamil voice: "ta-IN-ValluvarNeural" | Female Tamil voice: "ta-IN-PallaviNeural"
+VOICE = "ta-IN-ValluvarNeural"
+TARGET_MIN_SEC = 55.0
+TARGET_MAX_SEC = 60.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 PIXABAY_API_KEY = os.environ["PIXABAY_API_KEY"]
-HISTORY_FILE = "history.json"
+STATE_FILE = "history.json"
+
+# Ordered Full Stack Journey starting from JavaScript
+ROADMAP = [
+    "JavaScript Intro - Why JS is the heart of Full Stack",
+    "JavaScript Variables - var vs let vs const explained simply",
+    "JavaScript Data Types - Primitive vs Reference types",
+    "JavaScript Operators & == vs === difference",
+    "JavaScript Conditionals - if, else, switch and ternary",
+    "JavaScript Loops - for, while and when to use each",
+    "JavaScript Functions & Arrow Functions",
+    "JavaScript Arrays & must-know methods (map, filter, reduce)",
+    "JavaScript Objects & Destructuring",
+    "JavaScript Scope, Hoisting & Closures",
+    "JavaScript DOM Manipulation - Controlling HTML with JS",
+    "JavaScript Events & Event Delegation",
+    "JavaScript Asynchronous Basics - Callbacks & Event Loop",
+    "JavaScript Promises explained with a real-life example",
+    "JavaScript Async/Await & Fetch API",
+    "JavaScript LocalStorage & SessionStorage",
+    "JavaScript Error Handling with try/catch",
+    "JavaScript ES6 Modules (import/export) & Clean Code",
+    "Git & GitHub Basics every Full Stack developer needs",
+    "React.js Intro - Why we need React after JavaScript",
+    "React Components, JSX & Props",
+    "React useState & useEffect Hooks",
+    "Tailwind CSS + React for fast responsive UI",
+    "Node.js Intro - Running JavaScript on the Backend",
+    "Express.js - Building your first REST API",
+    "REST API Methods - GET, POST, PUT, DELETE explained",
+    "SQL (MySQL) vs NoSQL (MongoDB) - Which to choose?",
+    "Connecting Frontend (React) with Backend API & CORS",
+    "Authentication Basics - JWT, Cookies & Password Hashing",
+    "Deploying a Full Stack App for free (Vercel & Render)",
+]
 
 
-def load_history():
-    if os.path.exists(HISTORY_FILE):
-        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return []
+def load_state():
+    if os.path.exists(STATE_FILE):
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict) and "day" in data:
+                return data
+    return {"day": 1, "completed": []}
 
 
-def save_history(history):
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(history[-50:], f, ensure_ascii=False, indent=2)
+def save_state(state):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
 
 
-def generate_script(past_titles):
+def generate_script(day_num, topic, completed):
     prompt = f"""
-Create 1 original, viral 20-second Instagram Reel script about: {NICHE}.
-Language for voiceover_script: {LANGUAGE}.
-Avoid repeating any of these past topics: {past_titles[-15:]}.
+You are creating Day {day_num} of a viral Tamil Instagram Reels series called "Full Stack Developer Journey".
+Today's exact topic: {topic}.
+Previously covered topics: {completed[-10:]}.
+
+Write a natural, energetic spoken Tamil script (Tamil script with common English coding terms like JavaScript, let, const, Array, React, API, Node.js kept in English so developers easily understand).
+
+STRICT RULES for voiceover_script:
+- Start with a strong hook mentioning "Day {day_num} Full Stack Journey" in Tamil.
+- Explain the concept clearly with 1 relatable real-life or coding example.
+- End with a quick teaser for tomorrow's Day {day_num + 1} + call to action to follow and save.
+- Word count MUST be between 105 and 125 words so it speaks for 55 to 60 seconds in Tamil.
+- Plain spoken sentences ONLY. NO emojis, NO bullet points, NO hashtags, NO stage directions, NO code symbols like {{ }} ; < >.
 
 Return ONLY valid JSON with these exact keys:
-- "title": short unique topic title (3-6 words)
-- "voiceover_script": punchy spoken script (45-60 words, no emojis, no stage directions, plain sentences)
-- "search_keyword": 1-2 simple English words for aesthetic background stock video (e.g. "night city", "ocean sunset", "rain window", "coding dark")
-- "caption": engaging Instagram caption with 1 call-to-action and 8 relevant hashtags
+- "title": short clean English title (3-5 words, no special characters)
+- "voiceover_script": the 105-125 word spoken Tamil script
+- "search_keywords": list of 3 simple 1-2 word English keywords for dark coding/tech background videos (e.g. ["coding laptop", "software developer", "neon technology"])
+- "caption": engaging Tamil + English Instagram caption mentioning Day {day_num}, summary bullet points, CTA, and 10 Tamil/coding hashtags
 """
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -58,31 +104,62 @@ Return ONLY valid JSON with these exact keys:
     raise RuntimeError(f"Gemini API failed: {last_err}")
 
 
-def download_bg_video(keyword, out_path="bg.mp4"):
-    for query in [keyword, "dark aesthetic", "nature sunset"]:
-        url = "https://pixabay.com/api/videos/"
-        params = {"key": PIXABAY_API_KEY, "q": query, "per_page": 10}
-        res = requests.get(url, params=params, timeout=30)
+def download_bg_clips(keywords):
+    queries = list(keywords[:3]) + ["coding", "computer screen", "technology dark"]
+    clip_paths = []
+    used_ids = set()
+
+    for query in queries:
+        if len(clip_paths) >= 3:
+            break
+        res = requests.get(
+            "https://pixabay.com/api/videos/",
+            params={"key": PIXABAY_API_KEY, "q": query, "per_page": 10},
+            timeout=30,
+        )
         res.raise_for_status()
         hits = res.json().get("hits", [])
-        if hits:
-            # Prefer vertical or high-res video
-            chosen = hits[int(time.time()) % len(hits)]
-            videos = chosen["videos"]
-            video_url = (videos.get("medium") or videos.get("large") or videos.get("small"))["url"]
-            with requests.get(video_url, stream=True, timeout=60) as r:
+        for hit in hits:
+            if hit["id"] in used_ids:
+                continue
+            videos = hit.get("videos", {})
+            v = videos.get("medium") or videos.get("large") or videos.get("small")
+            if not v or not v.get("url"):
+                continue
+            out_path = f"bg_{len(clip_paths)}.mp4"
+            with requests.get(v["url"], stream=True, timeout=60) as r:
                 r.raise_for_status()
                 with open(out_path, "wb") as f:
                     for chunk in r.iter_content(chunk_size=8192):
                         f.write(chunk)
-            return out_path
-    raise RuntimeError("No Pixabay videos found.")
+            used_ids.add(hit["id"])
+            clip_paths.append(out_path)
+            break
+
+    if not clip_paths:
+        raise RuntimeError("No Pixabay videos found.")
+    while len(clip_paths) < 3:
+        clip_paths.append(clip_paths[0])
+    return clip_paths
 
 
-def generate_voice_and_subs(script_text, audio_path="voice.mp3", sub_path="subs.srt"):
+def get_audio_duration(audio_path):
+    cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        audio_path,
+    ]
+    out = subprocess.check_output(cmd, text=True).strip()
+    return float(out)
+
+
+def run_edge_tts(script_text, audio_path, sub_path, rate_pct=0):
+    rate_str = f"{rate_pct:+d}%"
     cmd = [
         "edge-tts",
         "--voice", VOICE,
+        f"--rate={rate_str}",
         "--text", script_text,
         "--write-media", audio_path,
         "--write-subtitles", sub_path,
@@ -90,27 +167,68 @@ def generate_voice_and_subs(script_text, audio_path="voice.mp3", sub_path="subs.
     subprocess.run(cmd, check=True)
 
 
-def render_reel(bg_path, audio_path, sub_path, output_path):
-    vf = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,"
-        "crop=1080:1920,"
-        "eq=brightness=-0.12:contrast=1.08"
+def generate_timed_voice(script_text, audio_path="voice.mp3", sub_path="subs.srt"):
+    run_edge_tts(script_text, audio_path, sub_path, rate_pct=0)
+    dur = get_audio_duration(audio_path)
+    print(f"Initial Tamil voice duration: {dur:.2f}s")
+
+    # Auto-lock voiceover into 55-60s range while keeping subtitles 100% synced
+    if dur < TARGET_MIN_SEC or dur > TARGET_MAX_SEC:
+        target = 57.5
+        rate_pct = int(round(((dur / target) - 1.0) * 100))
+        rate_pct = max(-20, min(25, rate_pct))
+        print(f"Adjusting speech rate to {rate_pct:+d}% to hit 55-60s...")
+        run_edge_tts(script_text, audio_path, sub_path, rate_pct=rate_pct)
+        dur = get_audio_duration(audio_path)
+        print(f"Final Tamil voice duration: {dur:.2f}s")
+
+    return dur
+
+
+def render_reel(clip_paths, audio_path, sub_path, day_num, title, output_path):
+    safe_title = "".join(c for c in title if c.isalnum() or c in " -").strip()[:34]
+    header_top = f"DAY {day_num:02d}  -  FULL STACK JOURNEY"
+
+    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    filter_parts = []
+    for i in range(3):
+        filter_parts.append(
+            f"[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"crop=1080:1920,setsar=1,fps=30[v{i}]"
+        )
+
+    chain = (
+        "[v0][v1][v2]concat=n=3:v=1:a=0,"
+        "eq=brightness=-0.18:contrast=1.12,"
+        f"drawtext=fontfile={font_path}:text='{header_top}':"
+        "fontcolor=yellow:fontsize=46:box=1:boxcolor=black@0.65:boxborderw=18:"
+        "x=(w-text_w)/2:y=180,"
+        f"drawtext=fontfile={font_path}:text='{safe_title}':"
+        "fontcolor=white:fontsize=38:box=1:boxcolor=black@0.55:boxborderw=14:"
+        "x=(w-text_w)/2:y=265"
     )
+
     if os.path.exists(sub_path) and os.path.getsize(sub_path) > 10:
-        font = "Noto Sans Tamil" if LANGUAGE.lower() == "tamil" else "DejaVu Sans"
         style = (
-            f"FontName={font},FontSize=14,Bold=1,"
+            "FontName=Noto Sans Tamil,FontSize=13,Bold=1,"
             "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
             "BorderStyle=1,Outline=2,Shadow=1,Alignment=10,MarginL=24,MarginR=24"
         )
-        vf += f",subtitles={sub_path}:force_style='{style}'"
+        chain += f",subtitles={sub_path}:force_style='{style}'"
+
+    chain += "[vout]"
+    filter_parts.append(chain)
+    filter_complex = ";".join(filter_parts)
 
     cmd = [
         "ffmpeg", "-y",
-        "-stream_loop", "-1",
-        "-i", bg_path,
+        "-stream_loop", "-1", "-t", "22", "-i", clip_paths[0],
+        "-stream_loop", "-1", "-t", "22", "-i", clip_paths[1],
+        "-stream_loop", "-1", "-t", "22", "-i", clip_paths[2],
         "-i", audio_path,
-        "-vf", vf,
+        "-filter_complex", filter_complex,
+        "-map", "[vout]",
+        "-map", "3:a",
         "-c:v", "libx264",
         "-preset", "medium",
         "-pix_fmt", "yuv420p",
@@ -119,6 +237,7 @@ def render_reel(bg_path, audio_path, sub_path, output_path):
         "-b:a", "128k",
         "-ar", "44100",
         "-shortest",
+        "-t", "60",
         "-movflags", "+faststart",
         output_path,
     ]
@@ -126,24 +245,32 @@ def render_reel(bg_path, audio_path, sub_path, output_path):
 
 
 def main():
-    # Clean old generated reels so repo stays small
     for old_file in glob.glob("reel_*.mp4"):
         os.remove(old_file)
 
-    history = load_history()
-    data = generate_script(history)
-    print("Generated topic:", data["title"])
+    state = load_state()
+    day_num = state["day"]
+    completed = state.get("completed", [])
 
-    download_bg_video(data.get("search_keyword", "night city"))
-    generate_voice_and_subs(data["voiceover_script"])
+    if day_num <= len(ROADMAP):
+        topic = ROADMAP[day_num - 1]
+    else:
+        topic = f"Advanced Full Stack Web Development concept for Day {day_num} (not in previous list)"
 
-    filename = f"reel_{int(time.time())}.mp4"
-    render_reel("bg.mp4", "voice.mp3", "subs.srt", filename)
+    print(f"Building Day {day_num}: {topic}")
+    data = generate_script(day_num, topic, completed)
+    print("Title:", data["title"])
 
-    history.append(data["title"])
-    save_history(history)
+    clips = download_bg_clips(data.get("search_keywords", ["coding laptop", "developer", "technology"]))
+    generate_timed_voice(data["voiceover_script"])
 
-    meta = {"filename": filename, "caption": data["caption"], "title": data["title"]}
+    filename = f"reel_day{day_num}_{int(time.time())}.mp4"
+    render_reel(clips, "voice.mp3", "subs.srt", day_num, data["title"], filename)
+
+    completed.append(f"Day {day_num}: {data['title']}")
+    save_state({"day": day_num + 1, "completed": completed[-60:]})
+
+    meta = {"filename": filename, "caption": data["caption"], "title": data["title"], "day": day_num}
     with open("latest_meta.json", "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
 
