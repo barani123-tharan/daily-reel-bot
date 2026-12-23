@@ -1,9 +1,10 @@
 {
-  "day": 3,
+  "day": 4,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
-    "Day 2: JS Variables Made Simple"
+    "Day 2: JS Variables Made Simple",
+    "Day 3: JS Primitive vs Reference Explained"
   ],
   "analytics_log": []
 }
