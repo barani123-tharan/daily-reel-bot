@@ -20,16 +20,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install FFmpeg, Tamil Fonts & Python packages
+      - name: Install FFmpeg, Tamil Fonts, Python packages & Chromium
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core
           pip install -r requirements.txt
+          playwright install --with-deps chromium
 
-      - name: Generate 55-60s Tamil Full Stack Reel
+      - name: Generate 55-60s Animated 3D Tamil Full Stack Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
         run: python generate.py
 
       - name: Push Reel to GitHub Pages
@@ -37,7 +39,7 @@ jobs:
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
           git add -A reel_*.mp4 latest_meta.json history.json
-          git commit -m "Auto-generate daily Full Stack Tamil reel" || exit 0
+          git commit -m "Auto-generate animated 3D Full Stack Tamil reel" || exit 0
           git push
 
       - name: Publish Reel to Instagram
