@@ -65,6 +65,41 @@ def save_state(state):
         json.dump(state, f, ensure_ascii=False, indent=2)
 
 
+def get_candidate_models():
+    discovered = []
+    skip_words = ("image", "audio", "tts", "live", "embedding", "robotics", "computer-use", "customtools", "2.0", "1.5")
+    try:
+        res = requests.get(
+            f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}",
+            timeout=30,
+        )
+        if res.status_code == 200:
+            for m in res.json().get("models", []):
+                name = m.get("name", "").replace("models/", "")
+                methods = m.get("supportedGenerationMethods", [])
+                if (
+                    "generateContent" in methods
+                    and "flash" in name.lower()
+                    and not any(w in name.lower() for w in skip_words)
+                ):
+                    discovered.append(name)
+    except Exception as e:
+        print("Model discovery warning:", e)
+
+    defaults = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-3.0-flash",
+    ]
+    models = []
+    for name in discovered + defaults:
+        if name not in models:
+            models.append(name)
+    print("Candidate Gemini models:", models)
+    return models
+
+
 def generate_script(day_num, topic, completed):
     prompt = f"""
 You are creating Day {day_num} of a viral Tamil Instagram Reels series called "Full Stack Developer Journey".
@@ -91,20 +126,25 @@ Return ONLY valid JSON with these exact keys:
         "generationConfig": {"responseMimeType": "application/json"},
     }
 
-    last_err = None
-    for model in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+    errors = []
+    for model in get_candidate_models():
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
         res = requests.post(url, json=payload, timeout=60)
         if res.status_code == 200:
+            print("Successfully used Gemini model:", model)
             raw = res.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
             raw = raw.replace("```json", "").replace("```", "").strip()
             return json.loads(raw)
-        last_err = f"{model}: {res.status_code} {res.text}"
+        err_msg = f"{model}: {res.status_code} {res.text[:200]}"
+        print("Model failed ->", err_msg)
+        errors.append(err_msg)
 
-    raise RuntimeError(f"Gemini API failed: {last_err}")
+    raise RuntimeError("Gemini API failed for all models: " + " | ".join(errors))
 
 
 def download_bg_clips(keywords):
+    if isinstance(keywords, str):
+        keywords = [keywords]
     queries = list(keywords[:3]) + ["coding", "computer screen", "technology dark"]
     clip_paths = []
     used_ids = set()
