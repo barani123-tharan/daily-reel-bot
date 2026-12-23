@@ -1,6 +1,6 @@
 {
-  "filename": "reel_day3_1798036916.mp4",
-  "caption": "JavaScript Data Types explained in Tamil! 🚀 Day 03: Primitive vs Reference types comparison. \n\n✅ Primitive stores values directly.\n✅ Reference stores memory address.\n✅ Arrays and Objects are Reference types.\n\nFollow for Day 04: JS Operators and == vs === difference! 🔥\n\n#javascript #tamilnadu #codingtamil #webdevelopment #tamiltech #jsdatatypes #fullstacktamil #programmerslife #learntocode #chennaitech",
-  "title": "JS Primitive vs Reference Explained",
-  "day": 3
+  "filename": "reel_day4_1798055138.mp4",
+  "caption": "Day 04: JS Operators strictly explained! 🚀 \n\nStop getting confused between == and ===. Here is the logic:\n✅ == checks only the value (Loose equality)\n✅ === checks value AND data type (Strict equality)\n✅ Stick to === to avoid bugs in your React/Node apps!\n\nFollow for Day 05: Conditionals! 💻\n\n#tamilcoding #javascript #webdev #frontend #tamiltech #codelife #fullstack #jsoperators #codingtips #chennaitech",
+  "title": "JS Operators and Loose vs Strict",
+  "day": 4
 }
