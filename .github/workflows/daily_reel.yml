@@ -2,7 +2,7 @@ name: Daily Auto Instagram Reel
 
 on:
   schedule:
-    - cron: '30 12 * * *' # Daily 6:00 PM IST (12:30 UTC)
+    - cron: '55 12 * * *' # Daily 6:00 PM IST (12:30 UTC)
   workflow_dispatch:       # Manual test button
 
 permissions:
