@@ -1,6 +1,8 @@
 {
-  "day": 1,
+  "day": 2,
   "completed": [
-    "Day 0: Deploy Full Stack Apps Free"
-  ]
+    "Day 0: Deploy Full Stack Apps Free",
+    "Day 1: JavaScript: The Heart of Full Stack"
+  ],
+  "analytics_log": []
 }
