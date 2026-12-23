@@ -66,12 +66,22 @@ def save_state(state):
 
 
 def get_candidate_models():
+    preferred = [
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-flash-latest",
+        "gemini-3-flash-preview",
+        "gemini-3.0-flash",
+    ]
     discovered = []
-    skip_words = ("image", "audio", "tts", "live", "embedding", "robotics", "computer-use", "customtools", "2.0", "1.5")
+    skip_words = (
+        "image", "audio", "tts", "live", "embedding",
+        "robotics", "computer-use", "customtools", "thinking", "2.0", "1.5"
+    )
     try:
         res = requests.get(
             f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}",
-            timeout=30,
+            timeout=20,
         )
         if res.status_code == 200:
             for m in res.json().get("models", []):
@@ -86,18 +96,28 @@ def get_candidate_models():
     except Exception as e:
         print("Model discovery warning:", e)
 
-    defaults = [
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-3-flash-preview",
-        "gemini-3.0-flash",
-    ]
-    models = []
-    for name in discovered + defaults:
-        if name not in models:
-            models.append(name)
-    print("Candidate Gemini models:", models)
-    return models
+    if discovered:
+        ordered = [m for m in preferred if m in discovered]
+        ordered += [m for m in discovered if m not in ordered and "lite" in m.lower()]
+        ordered += [m for m in discovered if m not in ordered and "preview" not in m.lower()]
+        ordered += [m for m in discovered if m not in ordered]
+    else:
+        ordered = preferred
+
+    print("Candidate Gemini models:", ordered)
+    return ordered
+
+
+def parse_json_response(raw_text):
+    text = raw_text.strip().replace("```json", "").replace("```", "").strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end != -1:
+            return json.loads(text[start : end + 1])
+        raise
 
 
 def generate_script(day_num, topic, completed):
@@ -121,22 +141,36 @@ Return ONLY valid JSON with these exact keys:
 - "search_keywords": list of 3 simple 1-2 word English keywords for dark coding/tech background videos (e.g. ["coding laptop", "software developer", "neon technology"])
 - "caption": engaging Tamil + English Instagram caption mentioning Day {day_num}, summary bullet points, CTA, and 10 Tamil/coding hashtags
 """
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"},
-    }
-
     errors = []
     for model in get_candidate_models():
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-        res = requests.post(url, json=payload, timeout=60)
-        if res.status_code == 200:
-            print("Successfully used Gemini model:", model)
-            raw = res.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-            raw = raw.replace("```json", "").replace("```", "").strip()
-            return json.loads(raw)
-        err_msg = f"{model}: {res.status_code} {res.text[:200]}"
-        print("Model failed ->", err_msg)
+        gen_config = {"responseMimeType": "application/json"}
+        # Disable slow thinking on 2.5-flash so it replies in ~3 seconds
+        if "2.5-flash" in model and "lite" not in model:
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
+
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": gen_config,
+        }
+        try:
+            print(f"Trying Gemini model: {model} ...")
+            res = requests.post(url, json=payload, timeout=45)
+            # Retry once without thinkingConfig if model rejects it
+            if res.status_code == 400 and "thinkingConfig" in gen_config:
+                payload["generationConfig"] = {"responseMimeType": "application/json"}
+                res = requests.post(url, json=payload, timeout=45)
+
+            if res.status_code == 200:
+                print("Successfully used Gemini model:", model)
+                raw = res.json()["candidates"][0]["content"]["parts"][0]["text"]
+                return parse_json_response(raw)
+
+            err_msg = f"{model}: HTTP {res.status_code} {res.text[:180]}"
+        except Exception as e:
+            err_msg = f"{model}: {type(e).__name__}: {e}"
+
+        print("Model skipped ->", err_msg)
         errors.append(err_msg)
 
     raise RuntimeError("Gemini API failed for all models: " + " | ".join(errors))
