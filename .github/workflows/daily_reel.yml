@@ -1,0 +1,47 @@
+name: Daily Auto Instagram Reel
+
+on:
+  schedule:
+    - cron: '30 12 * * *' # Daily 6:00 PM IST (12:30 UTC)
+  workflow_dispatch:       # Manual test button
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg, Fonts & Python packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Generate Reel with Gemini + Edge-TTS + FFmpeg
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python generate.py
+
+      - name: Push Reel to GitHub Pages
+        run: |
+          git config user.name "DailyReelBot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A reel_*.mp4 latest_meta.json history.json
+          git commit -m "Auto-generate daily reel" || exit 0
+          git push
+
+      - name: Publish Reel to Instagram
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python publish.py
