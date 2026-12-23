@@ -19,24 +19,37 @@ from playwright.sync_api import sync_playwright
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
-# Sarvam AI Bulbul v3 Natural Tamil Voices (Male Sir + Youthful Male Student)
-SARVAM_MODEL = "bulbul:v3"
-TEACHER_SARVAM_SPEAKER = "gokul"   # Calm, trustworthy mentor
-STUDENT_SARVAM_SPEAKER = "rehan"   # Youthful, energetic student
+# Google AI Studio Speech (Gemini 3.8 TTS — uses your existing GEMINI_API_KEY!)
+# Browse & audition voices at: https://aistudio.google.com/generate-speech
+GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
 
-# Edge-TTS fallback (only used if SARVAM_API_KEY is missing/out of credits)
-TEACHER_EDGE_VOICE = "ta-IN-ValluvarNeural"
-STUDENT_EDGE_VOICE = "ta-IN-ValluvarNeural"
+# Your selected voices from AI Studio Playground:
+TEACHER_GEMINI_VOICE = "Brio"  # Speaker 1 (Cat Sir / Teacher)
+STUDENT_GEMINI_VOICE = "Rami"  # Speaker 2 (Student Boy)
+
+# Natural Tamil Nadu tone direction (passed via speech_metadata.style, NOT spoken aloud)
+TEACHER_STYLE = (
+    "Native Tamil Nadu male software mentor speaking natural colloquial everyday Tamil "
+    "with crisp English tech words. Clear, confident, audible volume, warm and friendly "
+    "classroom tone, conversational rhythm, never formal newsreader or robotic."
+)
+STUDENT_STYLE = (
+    "Native Tamil Nadu college guy speaking natural casual spoken Tamil with English tech words. "
+    "Warm, curious, expressive, slightly surprised and energetic, friendly everyday cadence."
+)
+
+# Last-resort fallback only if Gemini TTS hits free-tier rate limits
+EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
 
 TARGET_MIN_SEC = 55.0
 TARGET_MAX_SEC = 60.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
-SARVAM_API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
 STATE_FILE = "history.json"
+WORKING_TTS_CONFIG = {"mode": None}
 
-# Character-FIRST prompts so Pollinations ALWAYS draws Cat Sir + Student Boy clearly
+# Character-FIRST prompts so Pollinations draws Cat Sir + Student Boy clearly
 SHOT_PROMPTS = {
     "wide": (
         "FOREGROUND SUBJECTS: two cute 3D Pixar animated characters in a bright sunlit classroom. "
@@ -109,20 +122,21 @@ def save_state(state):
 
 def discover_gemini_models():
     text_preferred = [
-        "gemini-2.5-flash-lite",
-        "gemini-2.5-flash",
-        "gemini-flash-latest",
+        "gemini-3.8-flash",
         "gemini-3-flash-preview",
-        "gemini-3.0-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-flash-latest",
     ]
     image_preferred = [
-        "gemini-2.5-flash-image",
-        "gemini-2.5-flash-image-preview",
+        "gemini-3.1-flash-image",
+        "gemini-3.1-flash-lite-image",
+        "gemini-3-pro-image",
     ]
     text_found, image_found = [], []
     skip_text = (
         "image", "audio", "tts", "live", "embedding",
-        "robotics", "computer-use", "customtools", "thinking", "2.0", "1.5"
+        "robotics", "computer-use", "customtools", "thinking", "2.0", "1.5", "2.5"
     )
     try:
         res = requests.get(
@@ -146,7 +160,6 @@ def discover_gemini_models():
         if not found:
             return pref
         out = [m for m in pref if m in found]
-        out += [m for m in found if m not in out and "lite" in m.lower()]
         out += [m for m in found if m not in out and "preview" not in m.lower()]
         out += [m for m in found if m not in out]
         return out
@@ -170,19 +183,13 @@ def call_gemini_json(prompt, text_models):
     errors = []
     for model in text_models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-        gen_config = {"responseMimeType": "application/json"}
-        if "2.5-flash" in model and "lite" not in model:
-            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": gen_config,
+            "generationConfig": {"responseMimeType": "application/json"},
         }
         try:
             print(f"Trying Gemini text model: {model} ...")
             res = requests.post(url, json=payload, timeout=45)
-            if res.status_code == 400 and "thinkingConfig" in gen_config:
-                payload["generationConfig"] = {"responseMimeType": "application/json"}
-                res = requests.post(url, json=payload, timeout=45)
             if res.status_code == 200:
                 print("Used Gemini text model:", model)
                 raw = res.json()["candidates"][0]["content"]["parts"][0]["text"]
@@ -212,7 +219,7 @@ STRICT SPOKEN TAMIL RULES (CRITICAL FOR NATURAL VOICE):
 - Write 100% REAL COLLOQUIAL SPOKEN TAMIL (பேச்சுத் தமிழ்) like Tamil tech YouTubers talk!
 - STRICTLY FORBIDDEN bookish/textbook words: NEVER write "மதிப்பு", "மாறுகின்ற", "மாறவே கூடாத", "பயன்படுத்தவும்", "இதை ஞாபகம் வச்சுக்கோங்க".
 - INSTEAD write natural everyday spoken words: "வேல்யூ", "சேஞ்ச் ஆகுற", "மாத்தவே கூடாதுன்னா", "யூஸ் பண்ணு", "இத மட்டும் மைண்ட்ல வச்சுக்கோ டா".
-- Keep English tech terms in clean English script (JavaScript, let, const, Array, React, API, Bug, Error, UI, Code) so Sarvam AI pronounces code-mixed Tanglish naturally!
+- Keep English tech terms in clean English script (JavaScript, let, const, Array, React, API, Bug, Error, UI, Code) so Gemini 3.8 TTS pronounces code-mixed Tanglish naturally!
 - Start IMMEDIATELY on Turn 1 with the student's urgent hook ("சார், ...") — ZERO boring greeting!
 - 9 to 10 fast back-and-forth turns. Total words across ALL turns MUST be 115 to 132 words.
 - Plain spoken sentences ONLY inside "text" (NO emojis, NO hashtags, NO code symbols like {{ }} ; < >).
@@ -336,7 +343,7 @@ def try_pollinations_image(full_prompt, seed):
                 if res.status_code == 200 and "image" in ctype and len(res.content) > 15000:
                     img = Image.open(io.BytesIO(res.content))
                     if img.size[0] >= 300:
-                        # Crop bottom 8% to completely remove any pollinations.ai watermark
+                        # Crop bottom 8% to remove any pollinations.ai watermark
                         iw, ih = img.size
                         img = img.crop((0, 0, iw, int(ih * 0.92)))
                         print("  Generated 3D classroom shot via Pollinations (watermark-free)")
@@ -366,20 +373,17 @@ def make_warm_classroom_fallback():
 
 def generate_classroom_shots(image_models):
     shots = {}
-    # 1. Check for user's own uploaded character classroom images first (best consistency!)
     for key in ("wide", "teacher", "student"):
         custom = load_custom_repo_asset(key)
         if custom is not None:
             shots[key] = custom
 
-    # If user uploaded at least bg_wide.png, derive missing close-ups cleanly from it
     if "wide" in shots and len(shots) < 3:
         if "teacher" not in shots:
             shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
         if "student" not in shots:
             shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
 
-    # 2. Otherwise generate character-focused 3D classroom shots
     use_gemini = bool(image_models)
     base_seed = int(time.time())
     for idx, key in enumerate(["wide", "teacher", "student"]):
@@ -413,7 +417,7 @@ def generate_classroom_shots(image_models):
     return paths
 
 
-# ================= SARVAM BULBUL V3 NATURAL TAMIL VOICE =================
+# ================= GOOGLE AI STUDIO (GEMINI 3.8 TTS) NATURAL TAMIL VOICE =================
 
 def get_duration(path):
     out = subprocess.check_output(
@@ -472,60 +476,125 @@ def parse_subtitles(sub_path, fallback_text, total_dur):
     return pills
 
 
-def synth_sarvam_turn(text, speaker_role, out_wav):
-    headers = {
-        "api-subscription-key": SARVAM_API_KEY,
-        "Content-Type": "application/json",
+def convert_audio_bytes_to_wav(raw_bytes, mime_type, out_wav):
+    tmp_path = out_wav + ".raw"
+    with open(tmp_path, "wb") as f:
+        f.write(raw_bytes)
+    if raw_bytes[:4] == b"RIFF":
+        cmd = [
+            "ffmpeg", "-y", "-i", tmp_path,
+            "-af", "apad=pad_dur=0.14",
+            "-ar", "44100", "-ac", "2", out_wav,
+        ]
+    else:
+        rate_match = re.search(r"rate=(\d+)", mime_type or "")
+        sr = rate_match.group(1) if rate_match else "24000"
+        cmd = [
+            "ffmpeg", "-y", "-f", "s16le", "-ar", sr, "-ac", "1", "-i", tmp_path,
+            "-af", "apad=pad_dur=0.14",
+            "-ar", "44100", "-ac", "2", out_wav,
+        ]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def build_tts_payload(text, style_desc, voice_name, part_mode, voice_mode):
+    if part_mode == "snake":
+        part_obj = {"text": text, "speech_metadata": {"style": style_desc}}
+    elif part_mode == "camel":
+        part_obj = {"text": text, "speechMetadata": {"style": style_desc}}
+    else:
+        part_obj = {"text": text}
+
+    if voice_mode == "prebuilt":
+        voice_cfg = {"prebuiltVoiceConfig": {"voiceName": voice_name}}
+    else:
+        voice_cfg = {"voice": voice_name}
+
+    return {
+        "contents": [{"role": "user", "parts": [part_obj]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": voice_cfg},
+        },
     }
+
+
+def synth_gemini_tts_turn(text, speaker_role, out_wav):
     is_student = speaker_role == "student"
-    sp = STUDENT_SARVAM_SPEAKER if is_student else TEACHER_SARVAM_SPEAKER
-    body = {
-        "text": text[:2400],
-        "language_code": "ta-IN",
-        "model": SARVAM_MODEL,
-        "speaker": sp,
-        "pace": 1.12 if is_student else 1.06,
-        "pitch": 0.08 if is_student else -0.05,
-        "loudness": 1.25,
-        "speech_sample_rate": 24000,
-        "output_audio_codec": "wav",
-        "enable_preprocessing": True,
-    }
-    try:
-        res = requests.post("https://api.sarvam.ai/text-to-speech", headers=headers, json=body, timeout=45)
-        if res.status_code == 200:
-            audios = res.json().get("audios", [])
-            if audios:
-                raw = base64.b64decode(audios[0])
-                tmp = out_wav + ".raw.wav"
-                with open(tmp, "wb") as f:
-                    f.write(raw)
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", tmp, "-af", "apad=pad_dur=0.14", "-ar", "44100", "-ac", "2", out_wav],
-                    check=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                dur = get_duration(out_wav)
-                pills = chunk_text_to_pills(text, 0.04, max(0.3, dur - 0.14), max_words=5)
-                print(f"  Sarvam {SARVAM_MODEL} [{sp}] OK -> {dur:.2f}s")
-                return dur, pills
-        print(f"  Sarvam API error HTTP {res.status_code}: {res.text[:300]}")
-    except Exception as e:
-        print("  Sarvam TTS exception:", e)
+    voice_name = STUDENT_GEMINI_VOICE if is_student else TEACHER_GEMINI_VOICE
+    style_desc = STUDENT_STYLE if is_student else TEACHER_STYLE
+
+    variants = [
+        ("snake", "voice"),
+        ("snake", "prebuilt"),
+        ("camel", "prebuilt"),
+        ("bare", "prebuilt"),
+        ("bare", "voice"),
+    ]
+    if WORKING_TTS_CONFIG["mode"] is not None:
+        variants = [WORKING_TTS_CONFIG["mode"]] + [
+            v for v in variants if v != WORKING_TTS_CONFIG["mode"]
+        ]
+
+    for model in GEMINI_TTS_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        for part_mode, voice_mode in variants:
+            payload = build_tts_payload(text, style_desc, voice_name, part_mode, voice_mode)
+            switch_model = False
+            for attempt in range(2):
+                try:
+                    res = requests.post(url, json=payload, timeout=60)
+                    if res.status_code == 200:
+                        parts = res.json().get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                        for p in parts:
+                            inline = p.get("inlineData") or p.get("inline_data")
+                            if inline and inline.get("data"):
+                                raw = base64.b64decode(inline["data"])
+                                mime = inline.get("mimeType") or inline.get("mime_type") or "audio/wav"
+                                convert_audio_bytes_to_wav(raw, mime, out_wav)
+                                dur = get_duration(out_wav)
+                                pills = chunk_text_to_pills(text, 0.04, max(0.3, dur - 0.14), max_words=5)
+                                WORKING_TTS_CONFIG["mode"] = (part_mode, voice_mode)
+                                print(f"  Gemini TTS {model} [{voice_name}] OK -> {dur:.2f}s")
+                                return dur, pills
+                        print(f"  Gemini TTS {model}: 200 OK but no audio bytes found")
+                        break
+                    elif res.status_code == 429:
+                        wait_s = 12 if attempt == 0 else 0
+                        print(f"  Gemini TTS {model} HTTP 429 (rate limit), wait={wait_s}s: {res.text[:160]}")
+                        if wait_s:
+                            time.sleep(wait_s)
+                            continue
+                        switch_model = True
+                        break
+                    elif res.status_code == 404:
+                        print(f"  Gemini TTS {model} HTTP 404 (not available): {res.text[:160]}")
+                        switch_model = True
+                        break
+                    elif res.status_code == 400:
+                        print(f"  Gemini TTS {model} HTTP 400 ({part_mode}/{voice_mode}): {res.text[:180]}")
+                        break
+                    else:
+                        print(f"  Gemini TTS {model} HTTP {res.status_code}: {res.text[:180]}")
+                        switch_model = True
+                        break
+                except Exception as e:
+                    print(f"  Gemini TTS exception ({model}):", e)
+                    break
+            if switch_model:
+                break
     return None, None
 
 
 def synth_edge_turn(text, speaker_role, out_wav, sub_path):
     is_student = speaker_role == "student"
-    voice = STUDENT_EDGE_VOICE if is_student else TEACHER_EDGE_VOICE
     rate = "+10%" if is_student else "+5%"
     pitch = "+14Hz" if is_student else "-3Hz"
     tmp_mp3 = out_wav + ".mp3"
     subprocess.run(
         [
             "edge-tts",
-            "--voice", voice,
+            "--voice", EDGE_FALLBACK_VOICE,
             f"--rate={rate}",
             f"--pitch={pitch}",
             "--text", text,
@@ -547,24 +616,19 @@ def synth_edge_turn(text, speaker_role, out_wav, sub_path):
 
 def generate_dialogue_voices(turns):
     items = []
-    use_sarvam = bool(SARVAM_API_KEY)
-    if use_sarvam:
-        print(f"SARVAM_API_KEY detected -> using Sarvam AI ({SARVAM_MODEL}: {TEACHER_SARVAM_SPEAKER} & {STUDENT_SARVAM_SPEAKER})!")
-    else:
-        print("SARVAM_API_KEY not set -> falling back to Edge-TTS.")
+    print(f"Using Google AI Studio Speech ({GEMINI_TTS_MODELS[0]}: {TEACHER_GEMINI_VOICE} & {STUDENT_GEMINI_VOICE})")
 
     for i, turn in enumerate(turns):
+        if i > 0:
+            time.sleep(2.0)  # Gentle spacing for free-tier RPM limit
         role = "student" if turn.get("speaker") == "student" else "teacher"
         text = re.sub(r"\s+", " ", turn.get("text", "")).strip()
         out_wav = f"turn_audio_{i}.wav"
         sub_path = f"turn_sub_{i}.srt"
-        dur, pills = None, None
-        if use_sarvam:
-            dur, pills = synth_sarvam_turn(text, role, out_wav)
-            if dur is None:
-                print("WARNING: Sarvam failed on this turn, falling back to Edge-TTS!")
-                use_sarvam = False
+
+        dur, pills = synth_gemini_tts_turn(text, role, out_wav)
         if dur is None:
+            print(f"  WARNING: Gemini TTS failed on turn {i + 1}, using Edge-TTS fallback.")
             dur, pills = synth_edge_turn(text, role, out_wav, sub_path)
         items.append({"wav": out_wav, "dur": dur, "pills": pills, "speaker": role})
     return items
