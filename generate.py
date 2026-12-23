@@ -23,7 +23,7 @@ EDGE_VOICE = "ta-IN-ValluvarNeural"
 # Male: "abhilash" / "karun" / "hitesh" | Female: "anushka" / "manisha" / "vidya"
 SARVAM_SPEAKER = "abhilash"
 
-# Consistent 3D animated theme across every scene (matches a fun coding mascot vibe)
+# Consistent 3D animated theme across every scene
 CHARACTER_STYLE = (
     "3D Pixar-style stylized cute orange-and-white cat software developer wearing modern "
     "glasses and headphones in a cozy dark neon cyberpunk coding desk room with glowing monitors, "
@@ -283,21 +283,22 @@ def try_pollinations_image(full_prompt, seed):
     encoded = quote(full_prompt, safe="")
     urls = [
         f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=flux&nologo=true&seed={seed}",
-        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&nologo=true&seed={seed}",
+        f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1344&model=turbo&nologo=true&seed={seed + 11}",
     ]
     for url in urls:
         for attempt in range(2):
             try:
-                res = requests.get(url, timeout=55, headers={"User-Agent": "Mozilla/5.0"})
+                res = requests.get(url, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
                 ctype = res.headers.get("Content-Type", "")
                 if res.status_code == 200 and "image" in ctype and len(res.content) > 15000:
                     img = Image.open(io.BytesIO(res.content))
                     if img.size[0] >= 300:
-                        print("  Generated 3D scene via Pollinations Flux")
+                        print("  Generated 3D scene via Pollinations")
                         return fit_vertical(img)
+                print(f"  Pollinations status={res.status_code} type={ctype[:30]} (retry)")
             except Exception as e:
                 print(f"  Pollinations attempt {attempt + 1} warning:", e)
-            time.sleep(2)
+            time.sleep(6)
     return None
 
 
@@ -320,7 +321,6 @@ def make_fallback_neon_art(scene_idx):
         g = int(c1[1] * (1 - t) + c2[1] * t)
         b = int(c1[2] * (1 - t) + c2[2] * t)
         draw.rectangle([0, y, w, y + 4], fill=(r, g, b, 255))
-    # Subtle glowing cyber grid + orbs
     for gx in range(0, w, 90):
         draw.line([(gx, 0), (gx, h)], fill=(glow[0], glow[1], glow[2], 22), width=2)
     for gy in range(0, h, 90):
@@ -343,8 +343,10 @@ def generate_scene_images(scenes, image_models):
         if use_gemini_img:
             img = try_gemini_image(full_prompt, image_models)
             if img is None:
-                use_gemini_img = False  # Don't waste time if free tier blocks images
+                use_gemini_img = False
         if img is None:
+            if i > 0:
+                time.sleep(6)  # Avoid free API burst rate-limit between scenes
             img = try_pollinations_image(full_prompt, seed=int(time.time()) + i * 37)
         if img is None:
             print(f"  Using styled neon 3D grid fallback for scene {i + 1}")
@@ -448,7 +450,6 @@ def synth_sarvam_scene(text, out_wav):
                     tmp_wav = out_wav + ".raw.wav"
                     with open(tmp_wav, "wb") as f:
                         f.write(raw)
-                    # Normalize to 44.1kHz stereo + add tiny 0.16s natural breath tail
                     subprocess.run(
                         [
                             "ffmpeg", "-y", "-i", tmp_wav,
@@ -480,7 +481,6 @@ def synth_edge_scene(text, out_wav, sub_path):
         ],
         check=True,
     )
-    # Trim dead silence at edges + add crisp 0.16s natural breath between scenes
     subprocess.run(
         [
             "ffmpeg", "-y", "-i", tmp_mp3,
@@ -526,7 +526,6 @@ def gently_lock_duration(voice_items):
     if TARGET_MIN_SEC <= total <= TARGET_MAX_SEC:
         return voice_items
 
-    # Only apply a tiny imperceptible tempo nudge (0.92x - 1.09x) so Tamil voice stays natural
     target = 57.5
     tempo = max(0.92, min(1.09, total / target))
     if abs(tempo - 1.0) < 0.015:
@@ -795,7 +794,6 @@ def build_subtitle_html(text):
     styled = []
     for idx, w in enumerate(words):
         ew = html.escape(w)
-        # Highlight English tech words or the punchy last word in yellow
         is_eng = bool(re.match(r"^[A-Za-z0-9_.#+-]+$", w.strip(".,!?")))
         if is_eng or (len(words) >= 3 and idx == len(words) - 1):
             styled.append(f'<span class="hi">{ew}</span>')
@@ -810,7 +808,7 @@ def build_subtitle_html(text):
 def render_all_overlays(day_num, scenes, voice_items):
     print("Rendering crisp Tamil subtitles & animated UI cards with Chromium...")
     card_paths = []
-    sub_png_map = []  # list per scene: [(start, end, png_path), ...]
+    sub_png_map = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -857,7 +855,6 @@ def write_stereo_wav(path, samples_l, samples_r, sr=44100):
 
 def generate_bgm_and_sfx(total_dur, scene_starts, sr=44100):
     n_samples = int(total_dur * sr) + sr
-    # 1. Soft chill lo-fi ambient coding pad (Am9 -> Fmaj7 -> Cmaj7 -> G6)
     chords = [
         [220.0, 261.63, 329.63, 392.0],
         [174.61, 220.0, 261.63, 329.63],
@@ -879,7 +876,6 @@ def generate_bgm_and_sfx(total_dur, scene_starts, sr=44100):
             s2 = math.sin(2 * math.pi * (freq * 1.003) * t + 0.4)
             val_l += s1 * (0.22 if f_i == 0 else 0.14)
             val_r += s2 * (0.22 if f_i == 0 else 0.14)
-        # Soft heartbeat sub-pulse every 0.5s
         beat_pos = t % 0.5
         if beat_pos < 0.09:
             kick = math.sin(2 * math.pi * (95.0 - 500.0 * beat_pos) * beat_pos) * math.exp(-beat_pos * 32.0) * 0.25
@@ -892,7 +888,6 @@ def generate_bgm_and_sfx(total_dur, scene_starts, sr=44100):
     bgm_path = "bgm_synth.wav"
     write_stereo_wav(bgm_path, bgm_l, bgm_r, sr)
 
-    # 2. Crisp attention pop at 0.0s + soft whoosh/pop at each scene cut
     sfx_l = [0.0] * n_samples
     sfx_r = [0.0] * n_samples
     for s_idx, st in enumerate(scene_starts):
@@ -905,11 +900,9 @@ def generate_bgm_and_sfx(total_dur, scene_starts, sr=44100):
                 break
             kt = k / sr
             if s_idx == 0:
-                # Hook attention chime-pop
                 freq = 320.0 + 680.0 * (kt / dur_sfx)
                 amp = math.sin(math.pi * (kt / dur_sfx)) * math.exp(-kt * 10.0) * 0.55
             else:
-                # Subtle upward swish-pop
                 freq = 180.0 + 420.0 * (kt / dur_sfx)
                 amp = math.sin(math.pi * (kt / dur_sfx)) * math.exp(-kt * 12.0) * 0.40
             sig = math.sin(2 * math.pi * freq * kt) * amp
@@ -927,7 +920,6 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
     out_clip = f"scene_clip_{idx}.mp4"
     frames = max(30, int(round(dur * 30)))
 
-    # Alternate smooth Ken Burns camera motions across scenes
     motion = idx % 4
     if motion == 0:
         zp = f"zoompan=z='min(zoom+0.0007,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s=1080x1920:fps=30"
@@ -948,7 +940,6 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
         f"[0:v]scale=1200:2134:force_original_aspect_ratio=increase,crop=1200:2134,"
         f"{zp},eq=brightness=-0.10:contrast=1.10:saturation=1.12,"
         f"fade=t=in:st=0:d=0.14[bg]",
-        # Smooth slide-up animation for the Hook / VS Code / Comparison card
         "[bg][1:v]overlay=x=0:y='max(0,55*(1-t/0.24))':eof_action=repeat[v0]",
     ]
     prev = "v0"
@@ -957,7 +948,6 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
         nxt = f"vs{k}"
         s_str = f"{max(0.0, s_t):.3f}"
         e_str = f"{min(dur, max(s_t + 0.08, e_t)):.3f}"
-        # Snappy pop-up entrance for each Tamil subtitle pill
         filters.append(
             f"[{prev}][{in_i}:v]overlay=x=0:"
             f"y='max(0,22*(1-(t-{s_str})/0.10))':"
@@ -974,7 +964,10 @@ def render_scene_clip(idx, bg_png, card_png, sub_entries, voice_wav, dur):
         "-crf", "20",
         "-pix_fmt", "yuv420p",
         "-r", "30",
-        "-c:a", "pcm_s16le",
+        "-c:a", "aac",
+        "-b:a", "192k",
+        "-ar", "44100",
+        "-ac", "2",
         "-t", f"{dur:.3f}",
         out_clip,
     ])
@@ -997,16 +990,15 @@ def assemble_final_reel(scene_clips, scene_durs, output_path):
 
     raw_concat = "reel_raw.mp4"
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe 0", "-i", concat_list, "-c", "copy", raw_concat],
+        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", concat_list, "-c", "copy", raw_concat],
         check=True,
     )
 
     synth_bgm, sfx_path = generate_bgm_and_sfx(total_dur, scene_starts)
     bgm_input = "bgm.mp3" if os.path.exists("bgm.mp3") else synth_bgm
 
-    # Live animated neon top progress bar + warm podcast voice EQ + BGM + SFX mix
     filter_complex = (
-        f"color=c=#38bdf8:s=1080x12:r=30:d={total_dur:.3f}[bar];"
+        f"color=c=0x38bdf8:s=1080x12:r=30:d={total_dur:.3f}[bar];"
         f"[0:v][bar]overlay=x='-w+w*(t/{total_dur:.3f})':y=0:shortest=1[vout];"
         "[0:a]highpass=f=85,lowpass=f=12500,"
         "acompressor=threshold=-18dB:ratio=3:attack=5:release=60,"
@@ -1063,13 +1055,11 @@ def main():
     print(f"Building Animated 3D Day {day_num}: {topic}")
     text_models, image_models = discover_gemini_models()
 
-    # Pass 1: Storyboard + natural conversational Tamil voice
     data = generate_storyboard(day_num, topic, next_topic, completed, text_models)
     voice_items = generate_scene_voices(data["scenes"])
     total_dur = sum(v["dur"] for v in voice_items)
     print(f"Pass 1 voice duration: {total_dur:.2f}s")
 
-    # If script duration is far from 55-60s, ask Gemini to naturally adjust script length instead of warping voice speed
     if total_dur < 50.0 or total_dur > 65.0:
         hint = (
             f"Previous script spoke for {total_dur:.1f}s which is TOO SHORT. Expand each scene narration naturally by 25% so total duration hits 56-59 seconds."
