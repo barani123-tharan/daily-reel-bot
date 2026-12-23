@@ -2,7 +2,7 @@ name: Daily Auto Instagram Reel
 
 on:
   schedule:
-    - cron: '55 12 * * *' # Daily 6:00 PM IST (12:30 UTC)
+    - cron: '55 12 * * *' # Starts at 6:25 PM IST -> posts around 6:30 PM IST
   workflow_dispatch:       # Manual test button
 
 permissions:
@@ -20,13 +20,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install FFmpeg, Fonts & Python packages
+      - name: Install FFmpeg, Tamil Fonts & Python packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-dejavu-core
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core
           pip install -r requirements.txt
 
-      - name: Generate Reel with Gemini + Edge-TTS + FFmpeg
+      - name: Generate 55-60s Tamil Full Stack Reel
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -37,7 +37,7 @@ jobs:
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
           git add -A reel_*.mp4 latest_meta.json history.json
-          git commit -m "Auto-generate daily reel" || exit 0
+          git commit -m "Auto-generate daily Full Stack Tamil reel" || exit 0
           git push
 
       - name: Publish Reel to Instagram
