@@ -19,11 +19,10 @@ from playwright.sync_api import sync_playwright
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
-# Google AI Studio Speech (Gemini 3.8 TTS — uses your existing GEMINI_API_KEY!)
+# Lite model first for better free-tier availability; full model as second choice
 GEMINI_TTS_MODELS = [
-    "gemini-3.8-flash-tts",
     "gemini-3.8-flash-lite-tts",
-    "gemini-2.5-flash-tts",
+    "gemini-3.8-flash-tts",
 ]
 
 # Your selected voices from AI Studio Playground:
@@ -48,11 +47,12 @@ FAL_VIDEO_MODELS = [
 ]
 FAL_CLIP_DURATION = "5"  # 5 seconds per animated angle (looped smoothly per turn)
 
-# Last-resort fallback only if all Gemini TTS models are completely exhausted
+# Last-resort fallback only if all Gemini TTS models fail after RPM wait
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
 
 TARGET_MIN_SEC = 55.0
 TARGET_MAX_SEC = 60.0
+TTS_TURN_GAP_SEC = 22.0  # ~2.5 calls/min keeps requests safer inside free-tier RPM limit
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
@@ -62,6 +62,7 @@ IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
 IG_GRAPH_VERSION = "v26.0"
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
+DISABLED_TTS_MODELS = set()
 
 # Character-FIRST prompts (used only if bg_wide.png / vid_wide.mp4 are missing)
 SHOT_PROMPTS = {
@@ -488,7 +489,7 @@ def crop_focus_from_wide(wide_img, focus="teacher"):
 
 
 def find_repo_video_asset(key):
-    """If user uploads vid_wide.mp4 / vid_teacher.mp4 / vid_student.mp4 (e.g. from Google Flow), use them directly!"""
+    """If user uploads vid_wide.mp4 / vid_teacher.mp4 / vid_student.mp4, use them directly!"""
     for ext in ("mp4", "mov", "webm"):
         for folder in ("", "assets/"):
             path = f"{folder}vid_{key}.{ext}"
@@ -607,13 +608,24 @@ def animate_image_via_fal(image_path, motion_prompt, out_mp4):
             print(f"  Submitting 3D animation job to fal.ai ({model_id})...")
             sub_res = requests.post(submit_url, headers=headers, json=payload, timeout=45)
             if sub_res.status_code not in (200, 201, 202):
-                print(f"  fal.ai submit HTTP {sub_res.status_code}: {sub_res.text[:200]}")
+                err_low = sub_res.text.lower()
+                print(f"  fal.ai submit HTTP {sub_res.status_code}: {sub_res.text[:220]}")
+                if (
+                    sub_res.status_code == 401
+                    or (sub_res.status_code == 403 and ("exhausted balance" in err_low or "locked" in err_low))
+                ):
+                    print("  fal.ai auth/balance locked -> skipping remaining animation calls.")
+                    return "LOCKED"
                 continue
+
             sub_data = sub_res.json()
             status_url = sub_data.get("status_url")
             response_url = sub_data.get("response_url")
             if not status_url or not response_url:
                 req_id = sub_data.get("request_id")
+                if not req_id:
+                    print(f"  fal.ai missing request_id/urls: {str(sub_data)[:200]}")
+                    continue
                 status_url = f"https://queue.fal.run/{model_id}/requests/{req_id}/status"
                 response_url = f"https://queue.fal.run/{model_id}/requests/{req_id}"
 
@@ -640,7 +652,7 @@ def animate_image_via_fal(image_path, motion_prompt, out_mp4):
                         print("  fal.ai completed without usable video URL.")
                         break
                     elif st in ("FAILED", "CANCELLED"):
-                        print(f"  fal.ai job status={st}")
+                        print(f"  fal.ai job status={st}: {st_res.text[:200]}")
                         break
         except Exception as e:
             print(f"  fal.ai exception ({model_id}):", e)
@@ -710,6 +722,8 @@ def generate_classroom_media(image_models):
             if key in media:
                 continue
             anim_mp4 = animate_image_via_fal(png_paths[key], VIDEO_MOTION_PROMPTS[key], f"classroom_{key}.mp4")
+            if anim_mp4 == "LOCKED":
+                break
             if anim_mp4:
                 media[key] = anim_mp4
 
@@ -822,6 +836,15 @@ def build_tts_payload(text, style_desc, voice_name, part_mode, voice_mode):
     }
 
 
+def _extract_retry_delay(err_text, default_wait):
+    m = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s?"', err_text)
+    if not m:
+        m = re.search(r"retry\s+in\s+(\d+(?:\.\d+)?)s", err_text, re.IGNORECASE)
+    if m:
+        return min(75, max(default_wait, int(float(m.group(1))) + 3))
+    return default_wait
+
+
 def synth_gemini_tts_turn(text, speaker_role, out_wav):
     is_student = speaker_role == "student"
     voice_name = STUDENT_GEMINI_VOICE if is_student else TEACHER_GEMINI_VOICE
@@ -839,13 +862,17 @@ def synth_gemini_tts_turn(text, speaker_role, out_wav):
             v for v in variants if v != WORKING_TTS_CONFIG["mode"]
         ]
 
+    waited_this_turn = False
     for model in GEMINI_TTS_MODELS:
+        if model in DISABLED_TTS_MODELS:
+            continue
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        # First model gets full RPM cooldown waits; fallback model runs right after without double waiting
+        wait_schedule = [25, 45, 0] if not waited_this_turn else [0]
         for part_mode, voice_mode in variants:
             payload = build_tts_payload(text, style_desc, voice_name, part_mode, voice_mode)
             switch_model = False
-            # Backoff schedule [25s, 45s] waits out the 60s RPM window so we avoid mid-video Edge-TTS switches
-            for wait_s in [25, 45, 0]:
+            for wait_s in wait_schedule:
                 try:
                     res = requests.post(url, json=payload, timeout=60)
                     if res.status_code == 200:
@@ -864,17 +891,17 @@ def synth_gemini_tts_turn(text, speaker_role, out_wav):
                         print(f"  Gemini TTS {model}: 200 OK but no audio bytes found")
                         break
                     elif res.status_code == 429:
-                        err_low = res.text.lower()
-                        is_hard_daily = "perday" in err_low or "per day" in err_low or "limit: 0" in err_low
-                        if is_hard_daily or wait_s == 0:
-                            print(f"  Gemini TTS {model} HTTP 429 quota exhausted, switching model...")
-                            switch_model = True
-                            break
-                        print(f"  Gemini TTS {model} HTTP 429 (RPM limit), waiting {wait_s}s for next window...")
-                        time.sleep(wait_s)
-                        continue
+                        actual_wait = _extract_retry_delay(res.text, wait_s) if wait_s > 0 else 0
+                        print(f"  Gemini TTS {model} HTTP 429 (wait={actual_wait}s): {res.text[:180]}")
+                        if actual_wait > 0:
+                            waited_this_turn = True
+                            time.sleep(actual_wait)
+                            continue
+                        switch_model = True
+                        break
                     elif res.status_code == 404:
-                        print(f"  Gemini TTS {model} HTTP 404 (not available)")
+                        print(f"  Gemini TTS {model} HTTP 404 (not available, disabling for this run)")
+                        DISABLED_TTS_MODELS.add(model)
                         switch_model = True
                         break
                     elif res.status_code == 400:
@@ -926,7 +953,7 @@ def generate_dialogue_voices(turns):
 
     for i, turn in enumerate(turns):
         if i > 0:
-            time.sleep(6.5)  # Keeps requests safely paced inside free-tier RPM limit
+            time.sleep(TTS_TURN_GAP_SEC)
         role = "student" if turn.get("speaker") == "student" else "teacher"
         text = re.sub(r"\s+", " ", turn.get("text", "")).strip()
         out_wav = f"turn_audio_{i}.wav"
@@ -946,7 +973,7 @@ def gently_lock_duration(voice_items):
     if TARGET_MIN_SEC <= total <= TARGET_MAX_SEC:
         return voice_items
 
-    tempo = max(0.92, min(1.10, total / 57.5))
+    tempo = max(0.88, min(1.14, total / 57.5))
     if abs(tempo - 1.0) < 0.015:
         return voice_items
 
@@ -1506,10 +1533,11 @@ def main():
     total_dur = sum(v["dur"] for v in voice_items)
     print(f"Pass 1 dialogue duration: {total_dur:.2f}s")
 
-    if total_dur < 50.0 or total_dur > 66.0:
+    # Wider tolerance avoids double-burning 8 TTS calls when tempo lock can gently fit 55-60s
+    if total_dur < 46.0 or total_dur > 65.0:
         hint = (
             f"Previous dialogue was {total_dur:.1f}s (TOO SHORT). Add 25% more natural Tamil explanation across turns to hit 56-59s."
-            if total_dur < 50.0
+            if total_dur < 46.0
             else f"Previous dialogue was {total_dur:.1f}s (TOO LONG). Trim 20% across turns so it stays punchy at 56-59s."
         )
         print("Re-tuning classroom dialogue naturally for 55-60s...")
