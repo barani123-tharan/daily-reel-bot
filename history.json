@@ -1,5 +1,5 @@
 {
-  "day": 7,
+  "day": 8,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -7,7 +7,8 @@
     "Day 3: JS Primitive vs Reference Explained",
     "Day 4: JS Operators and Loose vs Strict",
     "Day 5: JavaScript Conditionals Masterclass Tamil",
-    "Day 6: JavaScript Loops Masterclass Tamil"
+    "Day 6: JavaScript Loops Masterclass Tamil",
+    "Day 7: JS Functions Masterclass Tamil"
   ],
   "analytics_log": []
 }
