@@ -1,5 +1,4 @@
 import base64
-import glob
 import html
 import io
 import json
@@ -15,6 +14,10 @@ from urllib.parse import quote
 import requests
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
+
+from video_engine import (
+    apply_lipsync, require_lipsync, require_real_video, validate_video,
+)
 
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
@@ -47,7 +50,7 @@ FAL_VIDEO_MODELS = [
 ]
 FAL_CLIP_DURATION = "5"  # 5 seconds per animated angle (looped smoothly per turn)
 
-# Last-resort fallback only if all Gemini TTS models fail after RPM wait
+# Last-resort fallback only if all Gemini TTS models fail after RPM wait and REQUIRE_GEMINI_TTS=false
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
 
 TARGET_MIN_SEC = 55.0
@@ -138,6 +141,10 @@ ROADMAP = [
     "Authentication Basics - JWT, Cookies & Password Hashing",
     "Deploying a Full Stack App for free (Vercel & Render)",
 ]
+
+
+def require_gemini_tts() -> bool:
+    return os.getenv("REQUIRE_GEMINI_TTS", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def load_state():
@@ -669,6 +676,10 @@ def generate_classroom_media(image_models):
         if vid_path:
             media[key] = vid_path
     if len(media) == 3:
+        if require_real_video():
+            for key in ("wide", "teacher", "student"):
+                validate_video(media[key])
+            print("Strict real-video validation passed for all three local classroom clips.")
         return media
 
     # 2. Prepare base classroom still frames (bg_wide.png -> focus crops)
@@ -702,12 +713,13 @@ def generate_classroom_media(image_models):
         if img is not None:
             shots[key] = img
 
+    base_wide = shots.get("wide") or (next(iter(shots.values())) if shots else make_warm_classroom_fallback())
     if "wide" not in shots and "wide" not in media:
-        shots["wide"] = next(iter(shots.values())) if shots else make_warm_classroom_fallback()
+        shots["wide"] = base_wide
     if "teacher" not in shots and "teacher" not in media:
-        shots["teacher"] = crop_focus_from_wide(shots["wide"], focus="teacher")
+        shots["teacher"] = crop_focus_from_wide(base_wide, focus="teacher")
     if "student" not in shots and "student" not in media:
-        shots["student"] = crop_focus_from_wide(shots["wide"], focus="student")
+        shots["student"] = crop_focus_from_wide(base_wide, focus="student")
 
     png_paths = {}
     for key, img in shots.items():
@@ -729,7 +741,18 @@ def generate_classroom_media(image_models):
 
     for key in ("wide", "teacher", "student"):
         if key not in media:
+            if require_real_video():
+                raise RuntimeError(
+                    f"Real video required, but no animated clip was produced for '{key}'. "
+                    "Add vid_<angle>.mp4 or configure a working FAL_KEY. "
+                    "Static-image fallback is disabled in strict mode."
+                )
             media[key] = png_paths[key]
+
+    if require_real_video():
+        for key in ("wide", "teacher", "student"):
+            validate_video(media[key])
+        print("Strict real-video validation passed for all three classroom angles.")
 
     return media
 
@@ -961,6 +984,11 @@ def generate_dialogue_voices(turns):
 
         dur, pills = synth_gemini_tts_turn(text, role, out_wav)
         if dur is None:
+            if require_gemini_tts():
+                raise RuntimeError(
+                    f"REQUIRE_GEMINI_TTS=true, but all Gemini TTS models failed on turn {i + 1}. "
+                    "Refusing robotic Edge-TTS fallback."
+                )
             print(f"  WARNING: All Gemini TTS models exhausted on turn {i + 1}, using Edge-TTS fallback.")
             dur, pills = synth_edge_turn(text, role, out_wav, sub_path)
         items.append({"wav": out_wav, "dur": dur, "pills": pills, "speaker": role})
@@ -1376,12 +1404,27 @@ def generate_ding_track(total_dur, ding_times, sr=44100):
 
 # ================= RENDER & FINAL ASSEMBLY =================
 
-def render_turn_clip(idx, bg_media, card_png, sub_entries, voice_wav, dur):
+def render_turn_clip(idx, bg_media, card_png, sub_entries, voice_wav, dur, is_lipsynced=False):
     out_clip = f"turn_clip_{idx}.mp4"
     is_video = bg_media.lower().endswith((".mp4", ".mov", ".webm"))
 
-    if is_video:
-        # Loop real 3D animated video smoothly without artificial 2D zoompan
+    if is_video and is_lipsynced:
+        # Hold final frame smoothly instead of restarting mouth motion from frame 0
+        clip_dur = get_duration(bg_media)
+        cmd = ["ffmpeg", "-y", "-i", bg_media, "-i", card_png]
+        base_v = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30"
+        if clip_dur < dur:
+            if clip_dur < dur - 0.5:
+                print(
+                    f"  WARNING: Lip-synced clip ({clip_dur:.2f}s) is shorter than speech ({dur:.2f}s); "
+                    "holding last frame."
+                )
+            pad_sec = dur - clip_dur + 1.0
+            bg_filter = f"{base_v},tpad=stop_mode=clone:stop_duration={pad_sec:.3f}[bg]"
+        else:
+            bg_filter = f"{base_v}[bg]"
+    elif is_video:
+        # Loop real 3D animated background clips smoothly without artificial 2D zoompan
         cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", bg_media, "-i", card_png]
         bg_filter = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30[bg]"
     else:
@@ -1499,9 +1542,7 @@ def assemble_final_reel(turn_clips, turn_durs, turns, output_path):
 
 
 def main():
-    for old_file in glob.glob("reel_*.mp4"):
-        os.remove(old_file)
-
+    # Preserve previously generated reels; each run writes a unique timestamped file.
     state = load_state()
     day_num = state["day"]
     completed = state.get("completed", [])
@@ -1565,13 +1606,31 @@ def main():
         if shot_key not in media_paths:
             shot_key = "student" if turn.get("speaker") == "student" else "teacher"
         print(f"Rendering Turn {i + 1}/{len(turns)} [{turn.get('speaker')}] ({voice_items[i]['dur']:.2f}s)...")
+        turn_media = media_paths[shot_key]
+        is_lipsynced = False
+        if require_lipsync() or os.environ.get("LIPSYNC_API_URL", "").strip():
+            if not turn_media.lower().endswith((".mp4", ".mov", ".webm")):
+                raise RuntimeError(
+                    f"Lip-sync needs an animated video source, but turn {i + 1} uses {turn_media}. "
+                    "Enable real-video generation or provide vid_<angle>.mp4 assets."
+                )
+            lipsync_out = f"lipsync_turn_{i:02d}.mp4"
+            synced_media = apply_lipsync(
+                turn_media,
+                voice_items[i]["wav"],
+                turn.get("speaker", "unknown"),
+                lipsync_out,
+            )
+            is_lipsynced = synced_media == lipsync_out
+            turn_media = synced_media
         clip = render_turn_clip(
             i,
-            media_paths[shot_key],
+            turn_media,
             card_paths[i],
             sub_map[i],
             voice_items[i]["wav"],
             voice_items[i]["dur"],
+            is_lipsynced=is_lipsynced,
         )
         turn_clips.append(clip)
         turn_durs.append(voice_items[i]["dur"])
@@ -1579,6 +1638,14 @@ def main():
     filename = f"reel_day{day_num}_{int(time.time())}.mp4"
     print("Mixing final Classroom Reel with clean dialogue + ding SFX...")
     assemble_final_reel(turn_clips, turn_durs, turns, filename)
+    final_info = validate_video(filename, min_duration=48.0)
+    if not final_info["has_audio"]:
+        raise RuntimeError("Final Reel has no audio stream.")
+    if final_info["width"] != 1080 or final_info["height"] != 1920:
+        raise RuntimeError(
+            f"Final Reel must be 1080x1920, got {final_info['width']}x{final_info['height']}"
+        )
+    print(f"Final MP4 validated: {final_info}")
 
     completed.append(f"Day {day_num}: {data['title']}")
     save_state({
