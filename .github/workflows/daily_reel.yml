@@ -1,9 +1,21 @@
 name: Daily Auto Instagram Reel
 
 on:
-  schedule:
-    - cron: '55 12 * * *' # Starts at 6:25 PM IST -> posts around 6:30 PM IST
-  workflow_dispatch:       # Manual test button
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run mode (full | generate | publish)'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - generate
+          - publish
+
+concurrency:
+  group: daily-reel-bot
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -20,14 +32,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install FFmpeg, Tamil Fonts, Python packages & Chromium
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install FFmpeg, Tamil Fonts & Chromium
+        if: ${{ (inputs.mode || 'full') != 'publish' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core
-          pip install -r requirements.txt
           playwright install --with-deps chromium
 
-      - name: Generate 55-60s Animated 3D Tamil Full Stack Reel
+      - name: Generate Motion-Graphics Tamil Full Stack Reel
+        if: ${{ (inputs.mode || 'full') != 'publish' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FAL_KEY: ${{ secrets.FAL_KEY }}
@@ -41,15 +57,60 @@ jobs:
         run: python -u generate.py
 
       - name: Push Reel to GitHub Pages
+        if: ${{ (inputs.mode || 'full') != 'publish' }}
         run: |
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
           git add -A reel_*.mp4 latest_meta.json history.json
-          git commit -m "Auto-generate animated 3D Full Stack Tamil reel" || exit 0
+          git commit -m "Auto-generate Tamil Full Stack Reel" || exit 0
           git push
 
+      - name: Safety Check - Prevent Double-Post & Stale Reel
+        if: ${{ inputs.mode == 'publish' }}
+        run: |
+          python - <<'EOF'
+          import datetime, json, os
+          if not os.path.exists("latest_meta.json"):
+              raise SystemExit("Skipping publish: latest_meta.json not found.")
+          meta = json.load(open("latest_meta.json", encoding="utf-8"))
+          fname = meta.get("filename", "")
+          last_pub = (
+              open("last_published.txt", encoding="utf-8").read().strip()
+              if os.path.exists("last_published.txt")
+              else ""
+          )
+          if fname and fname == last_pub:
+              raise SystemExit(f"Skipping publish: {fname} already published.")
+          tail = fname.replace(".mp4", "").split("_")[-1]
+          ts = int(tail) if tail.isdigit() else 0
+          if not ts:
+              raise SystemExit(f"Skipping publish: invalid timestamp in {fname}.")
+          ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
+          now_ist = datetime.datetime.now(ist)
+          reel_dt = datetime.datetime.fromtimestamp(ts, ist)
+          age_min = (now_ist - reel_dt).total_seconds() / 60.0
+          print(f"File: {fname} | Generated (IST): {reel_dt:%Y-%m-%d %H:%M} | Age: {age_min:.1f} min")
+          if reel_dt.date() != now_ist.date() or age_min > 180 or age_min < -5:
+              raise SystemExit("Skipping publish: no fresh reel generated for this slot.")
+          EOF
+
       - name: Publish Reel to Instagram
+        if: ${{ (inputs.mode || 'full') != 'generate' }}
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
-        run: python publish.py
+        run: python -u publish.py
+
+      - name: Mark Reel As Published
+        if: ${{ success() && (inputs.mode || 'full') != 'generate' }}
+        run: |
+          python - <<'EOF'
+          import json
+          meta = json.load(open("latest_meta.json", encoding="utf-8"))
+          open("last_published.txt", "w", encoding="utf-8").write(meta.get("filename", ""))
+          EOF
+          git config user.name "DailyReelBot"
+          git config user.email "bot@users.noreply.github.com"
+          git add last_published.txt
+          git commit -m "Mark reel as published" || exit 0
+          git push
