@@ -3,6 +3,7 @@ import html
 import json
 import math
 import os
+import random
 import re
 import struct
 import subprocess
@@ -20,25 +21,25 @@ except ImportError:
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
-# Theme options: "burgundy" (exact video_1.mp4 vibe) | "midnight" | "emerald"
-THEME = os.environ.get("REEL_THEME", "burgundy").strip().lower()
+# "auto" rotates colors per topic bucket | or force "burgundy" / "midnight" / "emerald"
+THEME_SETTING = os.environ.get("REEL_THEME", "auto").strip().lower()
 
 # Single-call TTS = only 1 API request per Reel (avoids free-tier 429 mid-video voice switching!)
 GEMINI_TTS_MODELS = [
     "gemini-3.8-flash-lite-tts",
     "gemini-3.8-flash-tts",
 ]
-NARRATOR_VOICE = os.environ.get("NARRATOR_VOICE", "Rami").strip()  # "Rami" (warm/crisp) or "Brio"
+NARRATOR_VOICE = os.environ.get("NARRATOR_VOICE", "Rami").strip()  # "Rami" or "Brio"
 NARRATOR_STYLE = (
-    "Native Tamil Nadu male tech creator narrating an engaging fast-paced Instagram coding Reel "
+    "Native Tamil Nadu male tech creator narrating a viral fast-paced Instagram coding Reel "
     "in natural colloquial everyday spoken Tamil with crisp English tech words. "
-    "Clear, confident, energetic, warm friendly tone like talking to a college friend, "
-    "punchy hooks and slight pauses between numbered points, never formal newsreader or robotic."
+    "Energetic, curious, punchy hook in the first sentence, warm friendly tone like revealing "
+    "a cool secret to a college friend, slight pauses between points, never newsreader or robotic."
 )
 
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
-TARGET_MIN_SEC = 44.0
-TARGET_MAX_SEC = 58.0
+TARGET_MIN_SEC = 34.0
+TARGET_MAX_SEC = 48.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
@@ -48,6 +49,7 @@ IG_GRAPH_VERSION = "v26.0"
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
 DISABLED_TTS_MODELS = set()
+ACTIVE_THEME = "burgundy"
 
 THEMES = {
     "burgundy": {
@@ -76,37 +78,62 @@ THEMES = {
     },
 }
 
-ROADMAP = [
-    "HTTP GET vs POST - Password URL-la theriyumaa?",
-    "JavaScript Variables - var vs let vs const difference",
-    "JavaScript Operators - == vs === interview trap",
-    "JavaScript Data Types - Primitive vs Reference",
-    "JavaScript Conditionals - if/else vs switch vs ternary",
-    "JavaScript Loops - for vs forEach vs map",
-    "JavaScript Functions vs Arrow Functions (this trap!)",
-    "JavaScript Arrays - map, filter, reduce explained simply",
-    "JavaScript Objects & Destructuring shortcuts",
-    "JavaScript Scope, Hoisting & Closures",
-    "JavaScript DOM Manipulation - HTML control in JS",
-    "JavaScript Events & Event Delegation",
-    "JavaScript Event Loop - Async basics visually",
-    "JavaScript Promises - Real-life Swiggy order example",
-    "JavaScript Async/Await vs .then() & Fetch API",
-    "LocalStorage vs SessionStorage vs Cookies",
-    "JavaScript Error Handling with try/catch/finally",
-    "ES6 Modules - import/export & Clean Code",
-    "Git & GitHub - merge vs rebase every dev must know",
-    "React.js - Why Real DOM is slow vs Virtual DOM",
-    "React Components, JSX & Props",
-    "React useState vs useEffect - Infinite loop trap!",
-    "Tailwind CSS vs Normal CSS - Faster responsive UI",
-    "Node.js - How JavaScript runs on the Backend",
-    "Express.js - Build your first REST API cleanly",
-    "REST API Methods - GET, POST, PUT, PATCH, DELETE",
-    "SQL (MySQL) vs NoSQL (MongoDB) - When to choose?",
-    "CORS Error - Why frontend blocks backend API",
-    "Authentication - JWT vs Session Cookies & Hashing",
-    "Free Full Stack Deploy - Vercel vs Render guide",
+BUCKET_THEME = {
+    "security": "burgundy",
+    "bug": "burgundy",
+    "interview": "midnight",
+    "realworld": "emerald",
+}
+
+# 40 standalone high-curiosity topics (NO Day numbers — every Reel stands 100% on its own!)
+VIRAL_TOPICS = [
+    # SECURITY TRAPS
+    ("security", "Password URL-la leak aagudhaa? HTTP GET vs POST danger", "SECURITY ALERT"),
+    ("security", "Frontend-la API key vechaa hackers epdi 2 minutes-la edupaanga?", "HACKER TRAP"),
+    ("security", "`.env` file GitHub-la accidentally push aanaa udane enna pannanum?", "DEV EMERGENCY"),
+    ("security", "JWT token LocalStorage-la vechaa yen safe illa? XSS vs HttpOnly Cookie", "AUTH MISTAKE"),
+    ("security", "Password-ah database-la plain text-ah save panna enna nadakkum? Hashing & Salt", "SECURITY ALERT"),
+    ("security", "SQL Injection — oru chinna quote `'` login-ah epdi bypass pannum?", "HACKER TRAP"),
+    ("security", "CORS error hacker-ah block pannaadha? Browser security myth busted", "MYTH BUSTED"),
+    ("security", "innerHTML use panna un site-la hacker script oodum! XSS danger", "SECURITY ALERT"),
+    ("security", "401 vs 403 error — neraiya freshers render panra auth mistake", "API CONFUSION"),
+    ("security", "Rate limiting illaana oru bot un server bill-ah epdi blast pannum?", "SYSTEM ALERT"),
+
+    # REAL-WORLD INDIAN APP SECRETS
+    ("realworld", "UPI double-click pannaalum 2 vaati panam cut aagaadha reason — Idempotency Key", "HOW APPS WORK"),
+    ("realworld", "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking", "HOW APPS WORK"),
+    ("realworld", "Swiggy / Zomato delivery boy map live-ah epdi move aagudhu? WebSockets", "BEHIND THE APP"),
+    ("realworld", "WhatsApp blue tick epdi real-time-la work aagudhu? ACK system", "BEHIND THE APP"),
+    ("realworld", "Netflix home page thumbnail aaluku aal yen maari theriyudhu? CDN & Personalization", "BEHIND THE APP"),
+    ("realworld", "OTP code expire & verify backend-la epdi safe-ah nadakkudhu?", "HOW APPS WORK"),
+    ("realworld", "Instagram feed scroll panna panna instant-ah load aagura secret — Caching & Cursor Pagination", "BEHIND THE APP"),
+    ("realworld", "E-commerce cart item refresh pannaalum pogaama irukka reason — Storage & DB sync", "HOW APPS WORK"),
+    ("realworld", "Server 10,000 users-la hang aagudhaa? Load Balancer simple trick", "SYSTEM DESIGN"),
+    ("realworld", "Database query 5 seconds edukudhaa? Oru Index podaa 50ms-la mudiyum!", "SPEED SECRET"),
+
+    # INTERVIEW SHOCKERS
+    ("interview", "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!", "INTERVIEW TRAP"),
+    ("interview", "`==` vs `===` — `[] == false` yen TRUE aagudhu?", "INTERVIEW TRAP"),
+    ("interview", "`typeof null === 'object'` — JavaScript-oda 30-varusha bug!", "INTERVIEW TRAP"),
+    ("interview", "`NaN === NaN` yen FALSE? JS interview trick question", "90% FAIL THIS"),
+    ("interview", "`var` vs `let` inside `setTimeout` loop — output enna varum?", "INTERVIEW TRAP"),
+    ("interview", "REST API-la PUT vs PATCH — interviewers kekkura favourite difference", "INTERVIEW QUESTION"),
+    ("interview", "SQL vs NoSQL — interviewer 'edhu better' nu kettaa correct answer idhu dhaan", "INTERVIEW QUESTION"),
+    ("interview", "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?", "INTERVIEW TRAP"),
+    ("interview", "JavaScript single-threaded na epdi async code oodudhu? Event Loop visual", "90% FAIL THIS"),
+    ("interview", "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`", "PRO TIP"),
+
+    # REAL DEV BUGS & MISTAKES
+    ("bug", "React `useEffect` infinite loop — oru chinna missing array app-ah crash pannum!", "REACT MISTAKE"),
+    ("bug", "React list-la `key={index}` podaa enna bug varum? Delete glitch exposed", "REACT MISTAKE"),
+    ("bug", "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap", "CSS TRAP"),
+    ("bug", "`position: sticky` work aagala? Parent-la irukura oru line CSS dhaan reason", "CSS TRAP"),
+    ("bug", "`git push --force` — oru command-la team code kaali! Safe alternative", "DEV MISTAKE"),
+    ("bug", "Frontend-la `DELETE` API pottu `GET` use panna enna problem aagum?", "API MISTAKE"),
+    ("bug", "Async loop-la `forEach` use panna `await` yen wait pannaadhu?", "JS BUG TRAP"),
+    ("bug", "API slow-ah irundhaa search box hang aagudhaa? Debouncing 1-minute trick", "PRO FIX"),
+    ("bug", "N+1 Query problem — un backend silent-ah slow aagura hidden reason", "BACKEND BUG"),
+    ("bug", "HTML `<div onClick>` use pannadheenga! `<button>` yen must?", "UI MISTAKE"),
 ]
 
 SVGS = {
@@ -131,14 +158,41 @@ def load_state():
     if os.path.exists(STATE_FILE):
         with open(STATE_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-            if isinstance(data, dict) and "day" in data:
+            if isinstance(data, dict):
+                data.setdefault("day", 1)
+                data.setdefault("completed", [])
+                data.setdefault("completed_topics", [])
+                data.setdefault("analytics_log", [])
+                data.setdefault("last_bucket", "")
                 return data
-    return {"day": 1, "completed": [], "analytics_log": []}
+    return {
+        "day": 1,
+        "completed": [],
+        "completed_topics": [],
+        "analytics_log": [],
+        "last_bucket": "",
+    }
 
 
 def save_state(state):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=2)
+
+
+def pick_viral_topic(state):
+    """Picks a fresh standalone topic from a different category than the previous Reel."""
+    used = set(state.get("completed_topics", []))
+    last_bucket = state.get("last_bucket", "")
+
+    remaining = [t for t in VIRAL_TOPICS if t[1] not in used]
+    if not remaining:
+        used = set()
+        state["completed_topics"] = []
+        remaining = list(VIRAL_TOPICS)
+
+    other_bucket = [t for t in remaining if t[0] != last_bucket]
+    pool = other_bucket if other_bucket else remaining
+    return random.choice(pool)
 
 
 # ================= INSTAGRAM REELS ANALYTICS FEEDBACK ENGINE =================
@@ -222,7 +276,10 @@ def _fetch_media_insights(host, media_id):
 def fetch_recent_reels_analytics(state):
     host, reels = _detect_ig_media_list()
     if not host or not reels:
-        return "Focus on a sharp 2-second fear/mistake hook, 4 punchy visual points, and a comment question.", state
+        return (
+            "Focus on a shocking 2-second hook for complete strangers, fast visual payoff, and a debate comment question.",
+            state,
+        )
 
     records = []
     for m in reels:
@@ -253,7 +310,10 @@ def fetch_recent_reels_analytics(state):
         })
 
     if not records:
-        return "Focus on a sharp 2-second mistake hook, visual comparisons, and a comment poll CTA.", state
+        return (
+            "Focus on a shocking 2-second mistake/secret hook, crisp visual diffs, and a comment debate CTA.",
+            state,
+        )
 
     records.sort(key=lambda r: r.get("timestamp", ""), reverse=True)
     latest = records[0]
@@ -263,15 +323,17 @@ def fetch_recent_reels_analytics(state):
     advice = []
     skip_val = latest.get("skip_rate_3s")
     if isinstance(skip_val, (int, float)) and skip_val >= 45:
-        advice.append("3s skip rate is HIGH -> open with an even bolder red-alert bug/mistake headline!")
+        advice.append("3s skip rate is HIGH -> make Scene 1 a shocking mistake/secret headline in under 4 words!")
     if isinstance(latest.get("avg_watch_sec"), (int, float)) and latest["avg_watch_sec"] < 9:
-        advice.append("Watch time LOW -> make each point shorter and punchier with concrete code/UI comparisons.")
-    if save_rate >= 2.0:
-        advice.append("High SAVES -> make cheat-sheet comparison cards crystal clear for bookmarking!")
+        advice.append("Watch time LOW -> keep each spoken line ultra-crisp (10-14 words) and cut straight to the visual proof.")
+    if latest["views"] < 300:
+        advice.append("Reach is small (100-200 range) -> write for TOTAL STRANGERS with zero jargon preamble, strong curiosity gap, and relatable mistake/app examples.")
+    elif save_rate >= 2.0:
+        advice.append("Strong SAVES -> keep cheat-sheet comparisons super clean and screenshot-worthy.")
     if latest["views"] < avg_views * 0.7 and avg_views > 0:
-        advice.append("Underperformed avg -> sharpen curiosity gap & end with an easy comment question.")
+        advice.append("Underperformed avg -> sharpen the opening pain point & end with an opinion-splitting 2-choice question.")
     if not advice:
-        advice.append("Steady performance -> double down on real interview mistakes & visual side-by-side diffs.")
+        advice.append("Double down on surprising real-world dev traps and shareable 'send to your coding friend' moments.")
 
     print(
         f"Latest Reel Analytics ({latest['id']}): views={latest['views']}, saved={latest['saved']}, "
@@ -285,13 +347,14 @@ def fetch_recent_reels_analytics(state):
         "avg_views": round(avg_views, 1),
     })
     state["analytics_log"] = history_log[-30:]
-    return (
+    summary = (
         f"PREVIOUS REEL: views={latest['views']}, saved={latest['saved']} ({save_rate:.1f}%), "
         f"shares={latest['shares']}, watch={latest['avg_watch_sec']}s. DIRECTION: {' '.join(advice)}"
-    ), state
+    )
+    return summary, state
 
 
-# ================= GEMINI SCRIPT GENERATOR (VIRAL MOTION-GRAPHICS FORMAT) =================
+# ================= GEMINI SCRIPT GENERATOR (VIRAL STANDALONE HOOKS) =================
 
 def discover_gemini_models():
     preferred = [
@@ -363,57 +426,66 @@ def call_gemini_json(prompt, text_models):
     raise RuntimeError("Gemini text failed: " + " | ".join(errors))
 
 
-def generate_motion_script(day_num, topic, next_topic, completed, text_models, analytics_context=""):
+def generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context=""):
     prompt = f"""
-You are a top Tamil Tech Instagram Reels scriptwriter & motion-graphics designer.
-Create a super crisp, high-retention 46-55 second explainer Reel modeled on viral minimal infographic coding Reels (like "PASSWORD URL-LA?! GET vs POST — 4 Differences + Interview Trick + Comment Question").
+You are a top Tamil Tech Instagram Reels strategist helping a coding page break past 100-200 views and attract NEW followers.
+Create a punchy, scroll-stopping **36-46 second** standalone Reel that feels like a mini thriller/secret reveal — ZERO boring textbook vibe!
 
-EPISODE INFO:
-- TODAY: DAY {day_num:02d} — {topic}
-- TOMORROW: DAY {day_num + 1:02d} — {next_topic}
-- Already covered: {completed[-6:]}
-- {analytics_context}
+TOPIC: {topic}
+CATEGORY: {bucket.upper()}
+HOOK BADGE: {badge_hint}
+{analytics_context}
 
-EXACT 8-SCENE STRUCTURE (STRICT):
-1. "hook": Shocking 2-4 word scary mistake headline (e.g. "PASSWORD URL-LA?!", "VAR BUG ALERT?!", "== vs === TRAP?!"). Elements: 1 concrete visual (`url_bar` or `code_card`) + 1 `alert_card` showing what breaks!
-2. "title": Comparison or concept title using `dual_compare` (or bold `headline`) + `badge_pill` ("INTERVIEW QUESTION" or "DAY {day_num:02d} • FULL STACK") + `badge_pill` ("4 DIFFERENCES" or "4 KEY RULES").
-3. "point" (step 1): 1st crisp difference/rule with 2-3 visual elements (e.g., `code_card` + `code_card` OR `url_bar` + `code_card`).
-4. "point" (step 2): 2nd difference/rule with 2-3 visual elements (e.g., `chips_row` + `alert_card` OR `ok_card` + `alert_card`).
-5. "point" (step 3): 3rd difference/rule with 2 visual elements (`ok_card` green vs `amber_card` warm).
-6. "point" (step 4): 4th difference/rule — use a memorable real-world visual (`ok_card` + `modal_popup` + `alert_card` with `icon="2x"` when applicable, or crisp code comparison).
-7. "trick": Bonus `INTERVIEW TRICK`! Elements: 1 `badge_pill` ("INTERVIEW TRICK") + 1 red myth `alert_card` (`icon="x"`) + 1 emerald truth `ok_card` (`icon="lock"`).
-8. "cta": Quick engagement question ("Neenga edhu use panreenga?") + `cta_buttons` (2 choice pills e.g. ["GET", "POST"] or ["let", "const"]) + `badge_pill` ("DAY {day_num + 1:02d}: <SHORT NEXT TOPIC>") + subtle handle follow note.
+STRICT ANTI-SERIES RULES:
+- **NEVER** mention "Day 1", "Day 2", "Episode", "Part 1", "Part 2", or "Tomorrow's topic" anywhere in headlines, voice_text, subtitles, elements, or caption!
+- Every Reel MUST stand 100% alone so a complete stranger scrolling Reels gets instant value and wants to follow.
+
+EXACT 7-SCENE VIRAL STRUCTURE (fast, tight, zero fluff):
+1. "hook": Instant shocking mistake/secret/curiosity headline (2-4 words MAX, e.g. "API KEY LEAKED?!", "2X MONEY CUT?!", "90% FAIL THIS!"). Elements: 1 visual proof (`url_bar` or `code_card`) + 1 `alert_card` showing the disaster/surprise. Zero greeting!
+2. "title": Why developers fall for this or the core matchup (`dual_compare` OR bold short headline) + `badge_pill` ("{badge_hint}").
+3. "point" (step 1): 1st crisp visual reason/mechanism (2 elements: e.g. `code_card` + `alert_card` OR `ok_card`).
+4. "point" (step 2): 2nd crisp visual reason/example (2 elements: e.g. `chips_row` + `ok_card` OR `modal_popup` + `alert_card`).
+5. "point" (step 3): 3rd crisp fix/best practice (2 elements: `alert_card` wrong vs `ok_card` right).
+6. "trick": Surprise bonus twist / interviewer trap / real-world secret! Elements: `badge_pill` ("PRO SECRET" or "INTERVIEW TRAP") + `alert_card` (myth) + `ok_card` (truth).
+7. "cta": Quick opinion/quiz question to spark comments + `cta_buttons` (2 sharp options e.g. ["YES", "NO"] or ["PUT", "PATCH"] or ["SAFE", "RISK"]) + `badge_pill` ("FOLLOW FOR DEV SECRETS").
 
 LANGUAGE & VOICE RULES (CRITICAL!):
-- `voice_text` (read aloud by Tamil TTS): 100% natural colloquial spoken Tamil (பேச்சுத் தமிழ்) in Tamil script with crisp English tech terms (`GET`, `POST`, `URL`, `request body`, `server logs`, `refresh`, `HTTPS`, `JavaScript`, `let`, `const`, `React`, etc.). NO bookish Tamil words ("மதிப்பு", "பயன்படுத்தவும்", "மாறுகின்ற"). NO emojis, NO hashtags.
-- `sub_text` (shown on screen): Clean short Romanized Tanglish matching `voice_text` word-for-word in natural spelling (e.g., `"Login password URL-la theriyudhu! GET use panna idhu dhaan nadakkum."`).
-- Total `voice_text` across ALL 8 scenes MUST be **105 to 128 words** (punchy, fast-paced ~48–54 seconds!).
+- `voice_text` (spoken aloud by Tamil TTS): 100% natural colloquial spoken Tamil (பேச்சுத் தமிழ்) in Tamil script with crisp English tech words (`API`, `URL`, `GET`, `POST`, `React`, `JWT`, `SQL`, `bug`, `server`, `crash`, etc.).
+- STRICTLY NO bookish Tamil words ("மதிப்பு", "பயன்படுத்தவும்", "மாறுகின்ற", "தெரிந்துகொள்ளுங்கள்"). Talk like a sharp Chennai/TN dev friend!
+- NO emojis or hashtags inside `voice_text`.
+- `sub_text` (on-screen caption): Short punchy Romanized Tanglish matching `voice_text` naturally (e.g. `"Oru chinna quote potta login bypass aagum!"`).
+- Total `voice_text` across ALL 7 scenes MUST be **82 to 108 words** (tight, energetic, high-retention ~36-45 seconds!).
 
-AVAILABLE ELEMENT TYPES (use ONLY these exact fields):
-- {{"type": "url_bar", "text": "shop.com/login?user=ravi&password=1234", "danger_part": "password=1234"}}
-- {{"type": "code_card", "label": "POST -> REQUEST BODY", "code": "{{ \\"user\\": \\"ravi\\", \\"pass\\": \\"••••\\" }}"}}
+CAPTION RULES (for Instagram Discover & New Followers):
+- Line 1: Bold scroll-stopping hook question in Tanglish/Tamil (before Instagram "...more" fold!).
+- Body: 3 super-short scannable takeaways + "Save this before your next interview/deploy!" + "Indha maadhiri daily 1 real dev secret-ku follow pannunga."
+- End with ONE easy comment question + **6 focused hashtags** (no spammy wall of tags, no Day/EP tags!).
+
+AVAILABLE ELEMENT TYPES:
+- {{"type": "url_bar", "text": "shop.com/login?pass=1234", "danger_part": "pass=1234"}}
+- {{"type": "code_card", "label": "SHORT LABEL", "code": "const key = 'SAFE'"}}
 - {{"type": "alert_card", "icon": "x|warn|2x", "title": "Short bold line", "sub": "Short crisp detail"}}
 - {{"type": "ok_card", "icon": "check|down|lock", "title": "Short bold line", "sub": "Short crisp detail"}}
 - {{"type": "amber_card", "icon": "up|warn|bolt", "title": "Short bold line", "sub": "Short crisp detail"}}
-- {{"type": "chips_row", "items": ["HISTORY", "BOOKMARK", "SERVER LOGS"]}}
-- {{"type": "modal_popup", "title": "Confirm Form Resubmission", "body": "The page used information you entered...", "btn": "Continue"}}
-- {{"type": "badge_pill", "text": "INTERVIEW QUESTION"}}
-- {{"type": "dual_compare", "left": "GET", "right": "POST"}}
-- {{"type": "cta_buttons", "items": ["GET", "POST"], "hint": "Comment pannunga!"}}
+- {{"type": "chips_row", "items": ["ITEM 1", "ITEM 2", "ITEM 3"]}}
+- {{"type": "modal_popup", "title": "Confirm Action", "body": "Short realistic warning text", "btn": "Continue"}}
+- {{"type": "badge_pill", "text": "SHORT BADGE"}}
+- {{"type": "dual_compare", "left": "WRONG", "right": "RIGHT"}}
+- {{"type": "cta_buttons", "items": ["OPT A", "OPT B"], "hint": "Comment pannunga!"}}
 
 Return ONLY valid JSON:
 {{
-  "title": "Short English Topic Title (3-5 words)",
-  "caption": "Engaging Tanglish + Tamil Instagram caption for Day {day_num:02d}, 4 bullet takeaways, question CTA, and 10 Tamil coding hashtags",
+  "title": "Short Punchy Hook Title (3-5 words)",
+  "caption": "Scroll-stopping Instagram caption (NO Day/EP numbers)",
   "scenes": [
     {{
       "kind": "hook | title | point | trick | cta",
       "step": 0,
-      "kicker": "Short uppercase label e.g. DIFFERENCE 1 (or empty string)",
-      "headline": "Short bold 2-4 word uppercase headline (Tanglish OK, e.g. WHERE DATA GOES)",
+      "kicker": "Short uppercase label e.g. REASON 1 or empty",
+      "headline": "Short bold 2-4 word uppercase headline",
       "voice_text": "Spoken Tamil script line with English tech terms (NO emojis)",
-      "sub_text": "Matching clean Romanized Tanglish subtitle line",
-      "sub_highlights": ["1-2 key words to color gold"],
+      "sub_text": "Matching crisp Romanized Tanglish subtitle",
+      "sub_highlights": ["1-2 key words to highlight"],
       "elements": [ ... 1 to 3 elements from list above ... ]
     }}
   ]
@@ -423,14 +495,19 @@ Return ONLY valid JSON:
     scenes = data.get("scenes", [])
     if len(scenes) < 5:
         raise RuntimeError(f"Script returned too few scenes: {len(scenes)}")
-    data["scenes"] = scenes[:8]
+    data["scenes"] = scenes[:7]
 
-    # Enforce exact Day N+1 tease on final scene
-    short_next = next_topic.split("-")[0].strip().upper()[:26]
-    last_els = data["scenes"][-1].setdefault("elements", [])
-    has_next = any("DAY " in str(el.get("text", "")).upper() for el in last_els if isinstance(el, dict))
-    if not has_next:
-        last_els.append({"type": "badge_pill", "text": f"DAY {day_num + 1:02d}: {short_next}"})
+    # Safety strip in case Gemini sneaks "DAY 01" or "EP 01" anywhere
+    strip_re = re.compile(r"\b(?:day|ep|episode)\s*#?\d+\b\s*[:—-]*\s*", re.IGNORECASE)
+    data["caption"] = strip_re.sub("", data.get("caption", "")).strip()
+    data["title"] = strip_re.sub("", data.get("title", "")).strip()
+    for sc in data["scenes"]:
+        sc["headline"] = strip_re.sub("", str(sc.get("headline", ""))).strip()
+        sc["kicker"] = strip_re.sub("", str(sc.get("kicker", ""))).strip()
+        for el in sc.get("elements", []) or []:
+            if isinstance(el, dict) and el.get("type") == "badge_pill":
+                cleaned = strip_re.sub("", str(el.get("text", ""))).strip()
+                el["text"] = cleaned or "FOLLOW FOR DEV SECRETS"
     return data
 
 
@@ -452,7 +529,7 @@ def convert_audio_bytes_to_wav(raw_bytes, mime_type, out_wav):
     if raw_bytes[:4] == b"RIFF":
         cmd = [
             "ffmpeg", "-y", "-i", tmp_path,
-            "-af", "apad=pad_dur=0.25",
+            "-af", "apad=pad_dur=0.22",
             "-ar", "44100", "-ac", "2", out_wav,
         ]
     else:
@@ -460,7 +537,7 @@ def convert_audio_bytes_to_wav(raw_bytes, mime_type, out_wav):
         sr = rate_match.group(1) if rate_match else "24000"
         cmd = [
             "ffmpeg", "-y", "-f", "s16le", "-ar", sr, "-ac", "1", "-i", tmp_path,
-            "-af", "apad=pad_dur=0.25",
+            "-af", "apad=pad_dur=0.22",
             "-ar", "44100", "-ac", "2", out_wav,
         ]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -498,7 +575,7 @@ def _extract_retry_delay(err_text, default_wait):
 
 
 def synth_single_narration(full_text, out_wav):
-    """Synthesizes the ENTIRE 48-55s Reel narration in ONE single Gemini TTS call!"""
+    """Synthesizes the ENTIRE Reel narration in ONE single Gemini TTS call!"""
     variants = [
         ("snake", "voice"),
         ("snake", "prebuilt"),
@@ -571,13 +648,13 @@ def synth_single_narration(full_text, out_wav):
     tmp_mp3 = out_wav + ".mp3"
     subprocess.run(
         [
-            "edge-tts", "--voice", EDGE_FALLBACK_VOICE, "--rate=+8%",
+            "edge-tts", "--voice", EDGE_FALLBACK_VOICE, "--rate=+10%",
             "--text", full_text, "--write-media", tmp_mp3,
         ],
         check=True,
     )
     subprocess.run(
-        ["ffmpeg", "-y", "-i", tmp_mp3, "-af", "apad=pad_dur=0.25", "-ar", "44100", "-ac", "2", out_wav],
+        ["ffmpeg", "-y", "-i", tmp_mp3, "-af", "apad=pad_dur=0.22", "-ar", "44100", "-ac", "2", out_wav],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     return out_wav, get_duration(out_wav), "edge-tts"
@@ -585,10 +662,10 @@ def synth_single_narration(full_text, out_wav):
 
 def lock_audio_tempo(in_wav, out_wav):
     dur = get_duration(in_wav)
-    if TARGET_MIN_SEC <= dur <= 59.5:
+    if TARGET_MIN_SEC <= dur <= TARGET_MAX_SEC:
         return in_wav, dur
-    target = 52.0 if dur > 59.5 else 46.5
-    tempo = max(0.88, min(1.20, dur / target))
+    target = 44.0 if dur > TARGET_MAX_SEC else 36.0
+    tempo = max(0.90, min(1.20, dur / target))
     if abs(tempo - 1.0) < 0.02:
         return in_wav, dur
     print(f"Adjusting narration tempo gently ({tempo:.3f}x: {dur:.2f}s -> ~{dur/tempo:.2f}s)...")
@@ -607,15 +684,10 @@ def detect_silence_midpoints(audio_wav):
     stderr = proc.stderr or ""
     starts = [float(x) for x in re.findall(r"silence_start:\s*([\d.]+)", stderr)]
     ends = [float(x) for x in re.findall(r"silence_end:\s*([\d.]+)", stderr)]
-    mids = []
-    for s, e in zip(starts, ends):
-        if e > s:
-            mids.append((s + e) / 2.0)
-    return mids
+    return [(s + e) / 2.0 for s, e in zip(starts, ends) if e > s]
 
 
 def align_scenes_to_audio(scenes, total_dur, audio_wav):
-    """Maps scene boundaries onto the nearest real speech pause in the single WAV file."""
     def weight(txt):
         clean = txt.strip()
         return (
@@ -643,10 +715,10 @@ def align_scenes_to_audio(scenes, total_dur, audio_wav):
     n = len(scenes)
     for i in range(1, n):
         exp = raw_cuts[i]
-        lo = cuts[-1] + 2.0
-        hi = total_dur - (n - i) * 2.0
+        lo = cuts[-1] + 1.8
+        hi = total_dur - (n - i) * 1.8
         if lo >= hi:
-            cuts.append(min(max(exp, cuts[-1] + 1.0), total_dur - 0.5))
+            cuts.append(min(max(exp, cuts[-1] + 0.9), total_dur - 0.4))
             continue
         best = None
         best_dist = 1.9
@@ -663,13 +735,10 @@ def align_scenes_to_audio(scenes, total_dur, audio_wav):
             cuts.append(max(lo, min(hi, exp)))
     cuts.append(total_dur)
 
-    timings = []
-    for i in range(n):
-        timings.append((cuts[i], cuts[i + 1], max(1.2, cuts[i + 1] - cuts[i])))
-    return timings
+    return [(cuts[i], cuts[i + 1], max(1.2, cuts[i + 1] - cuts[i])) for i in range(n)]
 
 
-# ================= MOTION-GRAPHICS HTML/CSS RENDERER (VIDEO_1.MP4 STYLE!) =================
+# ================= MOTION-GRAPHICS HTML/CSS RENDERER =================
 
 def build_css(theme):
     t = THEMES.get(theme, THEMES["burgundy"])
@@ -720,10 +789,7 @@ html, body {{
   justify-content: center;
   align-items: center;
 }}
-.step-row {{
-  display: flex;
-  align-items: center;
-}}
+.step-row {{ display: flex; align-items: center; }}
 .step-dot {{
   width: 58px;
   height: 58px;
@@ -749,13 +815,11 @@ html, body {{
   box-shadow: 0 0 28px {t['accent_border']};
 }}
 .step-line {{
-  width: 72px;
+  width: 88px;
   height: 3px;
   background: rgba(255, 255, 255, 0.18);
 }}
-.step-line.done {{
-  background: {t['accent']};
-}}
+.step-line.done {{ background: {t['accent']}; }}
 .header-block {{
   position: absolute;
   left: 72px;
@@ -767,14 +831,8 @@ html, body {{
   text-align: center;
   gap: 14px;
 }}
-.header-block.hero {{
-  top: 410px;
-}}
-.kicker-row {{
-  display: inline-flex;
-  align-items: center;
-  gap: 16px;
-}}
+.header-block.hero {{ top: 410px; }}
+.kicker-row {{ display: inline-flex; align-items: center; gap: 16px; }}
 .kicker-num {{
   width: 68px;
   height: 68px;
@@ -803,12 +861,8 @@ html, body {{
   color: #fff6ee;
   text-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }}
-.headline.xl {{
-  font-size: 92px;
-}}
-.headline .hl-warm {{
-  color: {t['accent']};
-}}
+.headline.xl {{ font-size: 92px; }}
+.headline .hl-warm {{ color: {t['accent']}; }}
 .stage {{
   position: absolute;
   left: 68px;
@@ -819,9 +873,7 @@ html, body {{
   align-items: stretch;
   gap: 30px;
 }}
-.stage.hero-stage {{
-  top: 690px;
-}}
+.stage.hero-stage {{ top: 690px; }}
 .el {{ width: 100%; }}
 .url-bar {{
   background: #ffffff;
@@ -904,12 +956,7 @@ html, body {{
 .card-text {{ display: flex; flex-direction: column; gap: 6px; }}
 .card-title {{ font-size: 38px; font-weight: 800; color: #fff8f2; line-height: 1.22; }}
 .card-sub {{ font-size: 27px; font-weight: 600; color: rgba(255, 240, 230, 0.78); line-height: 1.32; }}
-.chips-row {{
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 18px;
-}}
+.chips-row {{ display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }}
 .chip {{
   border: 2px solid {t['accent_border']};
   background: rgba(255, 255, 255, 0.08);
@@ -963,9 +1010,9 @@ html, body {{
   gap: 28px;
   padding: 24px 10px;
 }}
-.dc-left {{ font-size: 96px; font-weight: 800; color: #34d399; letter-spacing: -2px; }}
+.dc-left {{ font-size: 92px; font-weight: 800; color: #34d399; letter-spacing: -2px; }}
 .dc-vs {{ font-size: 46px; font-weight: 700; color: rgba(255, 255, 255, 0.65); }}
-.dc-right {{ font-size: 96px; font-weight: 800; color: {t['accent']}; letter-spacing: -2px; }}
+.dc-right {{ font-size: 92px; font-weight: 800; color: {t['accent']}; letter-spacing: -2px; }}
 .cta-wrap {{ display: flex; flex-direction: column; align-items: center; gap: 22px; }}
 .cta-row {{ display: flex; gap: 26px; justify-content: center; }}
 .cta-btn {{
@@ -1081,8 +1128,8 @@ def render_element_html(el, idx):
         inner = f'<div class="chips-row">{chips}</div>'
 
     elif etype == "modal_popup":
-        title = html.escape(str(el.get("title") or "Confirm Resubmission"))
-        body = html.escape(str(el.get("body") or "Resubmitting may repeat the previous action."))
+        title = html.escape(str(el.get("title") or "Confirm Action"))
+        body = html.escape(str(el.get("body") or "Proceeding may repeat the previous action."))
         btn = html.escape(str(el.get("btn") or "Continue"))
         inner = (
             f'<div class="modal-popup">'
@@ -1093,8 +1140,8 @@ def render_element_html(el, idx):
         )
 
     elif etype == "dual_compare":
-        left = html.escape(str(el.get("left") or "A"))
-        right = html.escape(str(el.get("right") or "B"))
+        left = html.escape(str(el.get("left") or "WRONG"))
+        right = html.escape(str(el.get("right") or "RIGHT"))
         inner = (
             f'<div class="dual-compare">'
             f'<span class="dc-left">{left}</span>'
@@ -1104,7 +1151,7 @@ def render_element_html(el, idx):
         )
 
     elif etype == "cta_buttons":
-        items = [str(x) for x in (el.get("items") or ["A", "B"])[:2]]
+        items = [str(x) for x in (el.get("items") or ["YES", "NO"])[:2]]
         hint = html.escape(str(el.get("hint") or "Comment pannunga!"))
         btns = "".join(f'<div class="cta-btn">{html.escape(it)}</div>' for it in items)
         inner = (
@@ -1122,12 +1169,7 @@ def render_element_html(el, idx):
 
 
 def build_scene_html(scene, active_mode="base"):
-    """
-    active_mode:
-      'base'    -> bg + orbital arcs + watermark + stepper + header (elements hidden)
-      'el:{k}'  -> transparent canvas with ONLY element k visible in its exact Flexbox slot
-    """
-    css = build_css(THEME)
+    css = build_css(ACTIVE_THEME)
     kind = (scene.get("kind") or "point").lower()
     step = int(scene.get("step") or 0)
     kicker = str(scene.get("kicker") or "").strip()
@@ -1135,17 +1177,16 @@ def build_scene_html(scene, active_mode="base"):
     elements = (scene.get("elements") or [])[:3]
 
     stepper_html = ""
-    if kind == "point" and 1 <= step <= 4:
+    if kind == "point" and 1 <= step <= 3:
         parts = []
-        for s in range(1, 5):
+        for s in range(1, 4):
             cls = "active" if s == step else ("done" if s < step else "")
             parts.append(f'<div class="step-dot {cls}">{s}</div>')
-            if s < 4:
+            if s < 3:
                 lcls = "done" if s < step else ""
                 parts.append(f'<div class="step-line {lcls}"></div>')
         stepper_html = f'<div class="stepper"><div class="step-row">{"".join(parts)}</div></div>'
 
-    # Color last word of hero headline slightly warm for visual punch
     words = headline.split()
     if kind in ("hook", "cta") and len(words) >= 2:
         hl_html = f'{html.escape(" ".join(words[:-1]))} <span class="hl-warm">{html.escape(words[-1])}</span>'
@@ -1153,8 +1194,8 @@ def build_scene_html(scene, active_mode="base"):
         hl_html = html.escape(headline)
 
     kicker_html = ""
-    if kind == "point" and 1 <= step <= 4:
-        lbl = html.escape(kicker or f"POINT {step}")
+    if kind == "point" and 1 <= step <= 3:
+        lbl = html.escape(kicker or f"REASON {step}")
         kicker_html = f'<div class="kicker-row"><div class="kicker-num">{step}</div><div class="kicker-txt">{lbl}</div></div>'
     elif kicker:
         kicker_html = f'<div class="kicker-txt">{html.escape(kicker)}</div>'
@@ -1194,8 +1235,9 @@ AUTO_HIGHLIGHT = {
     "GET", "POST", "PUT", "PATCH", "DELETE", "URL", "HTTP", "HTTPS", "API", "REST",
     "SQL", "NOSQL", "MONGODB", "MYSQL", "JWT", "CORS", "REACT", "NODE", "CSS", "HTML",
     "DOM", "JSON", "VAR", "LET", "CONST", "JS", "JAVASCRIPT", "ASYNC", "AWAIT", "GIT",
-    "REBASE", "MERGE", "HOOKS", "USESTATE", "USEEFFECT", "ERROR", "BUG", "ENCRYPT",
-    "SAFE", "PASSWORD", "HISTORY", "REFRESH", "COOKIES", "INTERVIEW", "RESUBMIT",
+    "HOOKS", "USESTATE", "USEEFFECT", "ERROR", "BUG", "CRASH", "LEAK", "HACK", "OTP",
+    "UPI", "SAFE", "PASSWORD", "HISTORY", "REFRESH", "COOKIES", "INTERVIEW", "INDEX",
+    "CACHE", "XSS", "HASH", "TRUE", "FALSE", "NULL", "NAN", "TRAP", "KEY",
 }
 
 
@@ -1206,7 +1248,7 @@ def chunk_sub_pills(sub_text, scene_dur, highlights=None):
     groups = [" ".join(words[k : k + 4]) for k in range(0, len(words), 4)]
     weights = [max(3, len(g)) for g in groups]
     total_w = sum(weights)
-    span = max(0.8, scene_dur - 0.14)
+    span = max(0.6, scene_dur - 0.14)
     pills = []
     cur = 0.05
     hi_set = {w.strip(".,!?").upper() for w in (highlights or [])}
@@ -1218,7 +1260,7 @@ def chunk_sub_pills(sub_text, scene_dur, highlights=None):
 
 
 def build_subtitle_html(text, hi_set):
-    css = build_css(THEME)
+    css = build_css(ACTIVE_THEME)
     parts = []
     for w in text.split():
         clean = w.strip(".,!?:;\"'()-").upper()
@@ -1235,7 +1277,7 @@ def build_subtitle_html(text, hi_set):
 
 
 def render_all_assets(scenes, timings):
-    print(f"Rendering motion-graphics layers for {len(scenes)} scenes...")
+    print(f"Rendering motion-graphics layers ({ACTIVE_THEME}) for {len(scenes)} scenes...")
     rendered = []
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -1256,17 +1298,16 @@ def render_all_assets(scenes, timings):
 
             els = (scene.get("elements") or [])[:3]
             el_entries = []
-            # Stagger element reveals across the scene duration so cards pop in rhythmically
             n_el = len(els)
             for b in range(n_el):
                 epath = f"mg_scene_{i}_el_{b}.png"
                 snap(build_scene_html(scene, f"el:{b}"), epath, transparent=True)
                 if n_el == 1:
-                    appear_t = 0.25
+                    appear_t = 0.22
                 elif n_el == 2:
-                    appear_t = 0.25 if b == 0 else min(dur * 0.48, dur - 1.1)
+                    appear_t = 0.22 if b == 0 else min(dur * 0.45, max(0.5, dur - 1.0))
                 else:
-                    appear_t = [0.22, min(dur * 0.36, dur - 1.8), min(dur * 0.66, dur - 1.0)][b]
+                    appear_t = [0.20, min(dur * 0.35, max(0.6, dur - 1.6)), min(dur * 0.64, max(0.9, dur - 0.9))][b]
                 el_entries.append((max(0.05, appear_t), epath))
 
             pills = chunk_sub_pills(scene.get("sub_text", ""), dur, scene.get("sub_highlights", []))
@@ -1288,7 +1329,6 @@ def generate_motion_sfx(total_dur, whoosh_times, pop_times, sr=44100):
     n_samples = int(total_dur * sr) + sr
     buf = [0.0] * n_samples
 
-    # Crisp bubbly UI pop on every card reveal
     for pt in pop_times:
         start_i = int(pt * sr)
         cnt = int(0.11 * sr)
@@ -1302,7 +1342,6 @@ def generate_motion_sfx(total_dur, whoosh_times, pop_times, sr=44100):
             sig = math.sin(2.0 * math.pi * freq * t) * env * 0.26
             buf[pos] = max(-0.95, min(0.95, buf[pos] + sig))
 
-    # Soft harmonic chime-whoosh on scene changes
     for wt in whoosh_times:
         start_i = int(wt * sr)
         cnt = int(0.22 * sr)
@@ -1411,10 +1450,11 @@ def assemble_final_reel(clips, timings, rendered, output_path):
 
     sfx_wav = generate_motion_sfx(total_dur, whoosh_times, pop_times)
     has_bgm = os.path.exists("bgm.mp3")
+    bar_hex = THEMES.get(ACTIVE_THEME, THEMES["burgundy"])["accent"]
 
     if has_bgm:
         filter_complex = (
-            f"color=c=#e5a97c:s=1080x8:r=30:d={total_dur:.3f}[pbar];"
+            f"color=c={bar_hex}:s=1080x8:r=30:d={total_dur:.3f}[pbar];"
             f"[0:v][pbar]overlay=x='-1080+1080*min(1,t/{total_dur:.3f})':y=0:eof_action=pass,format=yuv420p[vout];"
             "[0:a]highpass=f=85,lowpass=f=13500,"
             "acompressor=threshold=-18dB:ratio=2.6:attack=5:release=60,"
@@ -1426,7 +1466,7 @@ def assemble_final_reel(clips, timings, rendered, output_path):
         cmd = ["ffmpeg", "-y", "-i", raw_mp4, "-i", sfx_wav, "-stream_loop", "-1", "-i", "bgm.mp3"]
     else:
         filter_complex = (
-            f"color=c=#e5a97c:s=1080x8:r=30:d={total_dur:.3f}[pbar];"
+            f"color=c={bar_hex}:s=1080x8:r=30:d={total_dur:.3f}[pbar];"
             f"[0:v][pbar]overlay=x='-1080+1080*min(1,t/{total_dur:.3f})':y=0:eof_action=pass,format=yuv420p[vout];"
             "[0:a]highpass=f=85,lowpass=f=13500,"
             "acompressor=threshold=-18dB:ratio=2.6:attack=5:release=60,"
@@ -1448,7 +1488,7 @@ def assemble_final_reel(clips, timings, rendered, output_path):
         "-c:a", "aac",
         "-b:a", "128k",
         "-ar", "44100",
-        "-t", "60",
+        "-t", "58",
         "-movflags", "+faststart",
         output_path,
     ])
@@ -1457,39 +1497,35 @@ def assemble_final_reel(clips, timings, rendered, output_path):
 
 def check_final_mp4(path):
     if validate_video is not None:
-        info = validate_video(path, min_duration=35.0)
+        info = validate_video(path, min_duration=26.0)
         if not info["has_audio"]:
             raise RuntimeError("Final Reel has no audio stream.")
         if info["width"] != 1080 or info["height"] != 1920:
             raise RuntimeError(f"Expected 1080x1920, got {info['width']}x{info['height']}")
         return info
     dur = get_duration(path)
-    if dur < 35.0 or not os.path.exists(path):
+    if dur < 26.0 or not os.path.exists(path):
         raise RuntimeError(f"Invalid final MP4: {path} ({dur:.2f}s)")
     return {"path": path, "duration": dur, "width": 1080, "height": 1920, "has_audio": True}
 
 
 def main():
+    global ACTIVE_THEME
+
     state = load_state()
-    day_num = state["day"]
-    completed = state.get("completed", [])
-
-    topic = (
-        ROADMAP[day_num - 1]
-        if day_num <= len(ROADMAP)
-        else f"Advanced Full Stack Web Development concept for Day {day_num}"
+    bucket, topic, badge_hint = pick_viral_topic(state)
+    ACTIVE_THEME = (
+        THEME_SETTING
+        if THEME_SETTING in THEMES
+        else BUCKET_THEME.get(bucket, "burgundy")
     )
-    next_topic = (
-        ROADMAP[day_num]
-        if day_num < len(ROADMAP)
-        else f"Next Full Stack Pro Concept (Day {day_num + 1})"
-    )
+    slug = re.sub(r"[^a-z0-9]+", "_", topic.lower()).strip("_")[:20] or "topic"
 
-    print(f"Building Motion-Graphics Reel Day {day_num}: {topic} [theme={THEME}, voice={NARRATOR_VOICE}]")
-    analytics_context = fetch_recent_reels_analytics(state)
+    print(f"Building Viral Standalone Reel [{bucket} | theme={ACTIVE_THEME} | voice={NARRATOR_VOICE}]: {topic}")
+    analytics_context, state = fetch_recent_reels_analytics(state)
     text_models = discover_gemini_models()
 
-    data = generate_motion_script(day_num, topic, next_topic, completed, text_models, analytics_context)
+    data = generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context)
     scenes = data["scenes"]
 
     full_narration = " ".join(re.sub(r"\s+", " ", s.get("voice_text", "")).strip() for s in scenes).strip()
@@ -1507,25 +1543,38 @@ def main():
         print(f"Rendering Scene {i + 1}/{len(scenes)} [{scenes[i].get('kind')}] ({st:.2f}s -> {st+dur:.2f}s)...")
         clips.append(render_scene_clip(i, rendered[i], st, dur, voice_wav))
 
-    filename = f"reel_day{day_num}_{int(time.time())}.mp4"
-    print("Assembling final Motion-Graphics Reel with progress bar + UI pop SFX...")
+    filename = f"reel_{slug}_{int(time.time())}.mp4"
+    print("Assembling final Viral Reel with progress bar + UI pop SFX...")
     assemble_final_reel(clips, timings, rendered, filename)
 
     final_info = check_final_mp4(filename)
     print(f"Final MP4 validated: {final_info}")
 
-    completed.append(f"Day {day_num}: {data['title']}")
+    used_topics = state.get("completed_topics", [])
+    used_topics.append(topic)
+    completed = state.get("completed", [])
+    completed.append(f"[{bucket}] {data['title']}")
+
     save_state({
-        "day": day_num + 1,
+        "day": state.get("day", 1) + 1,
         "completed": completed[-60:],
+        "completed_topics": used_topics[-60:],
+        "last_bucket": bucket,
         "analytics_log": state.get("analytics_log", []),
     })
 
-    meta = {"filename": filename, "caption": data["caption"], "title": data["title"], "day": day_num}
+    meta = {
+        "filename": filename,
+        "caption": data["caption"],
+        "title": data["title"],
+        "topic": topic,
+        "bucket": bucket,
+        "day": state.get("day", 1),
+    }
     with open("latest_meta.json", "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
 
-    print("Saved Motion-Graphics Reel:", filename)
+    print("Saved Viral Standalone Reel:", filename)
 
 
 if __name__ == "__main__":
