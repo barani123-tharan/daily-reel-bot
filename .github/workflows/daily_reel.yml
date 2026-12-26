@@ -1,17 +1,10 @@
 name: Daily Auto Instagram Reel
 
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: 'Run mode (full | generate | publish)'
-        required: false
-        default: 'full'
-        type: choice
-        options:
-          - full
-          - generate
-          - publish
+  schedule:
+    - cron: '13 3 * * *'   # 08:43 AM IST -> publishes around 09:00 AM IST
+    - cron: '13 12 * * *'  # 05:43 PM IST -> publishes around 06:00 PM IST
+  workflow_dispatch:       # Manual test button
 
 concurrency:
   group: daily-reel-bot
@@ -23,6 +16,7 @@ permissions:
 jobs:
   build-and-post:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -32,18 +26,14 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Python packages
-        run: pip install -r requirements.txt
-
-      - name: Install FFmpeg, Tamil Fonts & Chromium
-        if: ${{ (inputs.mode || 'full') != 'publish' }}
+      - name: Install FFmpeg, Tamil Fonts, Python packages & Chromium
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core
+          pip install -r requirements.txt
           playwright install --with-deps chromium
 
       - name: Generate Motion-Graphics Tamil Full Stack Reel
-        if: ${{ (inputs.mode || 'full') != 'publish' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           FAL_KEY: ${{ secrets.FAL_KEY }}
@@ -57,7 +47,6 @@ jobs:
         run: python -u generate.py
 
       - name: Push Reel to GitHub Pages
-        if: ${{ (inputs.mode || 'full') != 'publish' }}
         run: |
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
@@ -65,52 +54,38 @@ jobs:
           git commit -m "Auto-generate Tamil Full Stack Reel" || exit 0
           git push
 
-      - name: Safety Check - Prevent Double-Post & Stale Reel
-        if: ${{ inputs.mode == 'publish' }}
+      - name: Wait Until Exact IST Slot (9:00 AM / 6:00 PM)
+        env:
+          CRON_EXPR: ${{ github.event.schedule }}
         run: |
           python - <<'EOF'
-          import datetime, json, os
-          if not os.path.exists("latest_meta.json"):
-              raise SystemExit("Skipping publish: latest_meta.json not found.")
-          meta = json.load(open("latest_meta.json", encoding="utf-8"))
-          fname = meta.get("filename", "")
-          last_pub = (
-              open("last_published.txt", encoding="utf-8").read().strip()
-              if os.path.exists("last_published.txt")
-              else ""
-          )
-          if fname and fname == last_pub:
-              raise SystemExit(f"Skipping publish: {fname} already published.")
-          tail = fname.replace(".mp4", "").split("_")[-1]
-          ts = int(tail) if tail.isdigit() else 0
-          if not ts:
-              raise SystemExit(f"Skipping publish: invalid timestamp in {fname}.")
+          import datetime, os, time
+
+          cron_expr = os.environ.get("CRON_EXPR", "").strip()
           ist = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
-          now_ist = datetime.datetime.now(ist)
-          reel_dt = datetime.datetime.fromtimestamp(ts, ist)
-          age_min = (now_ist - reel_dt).total_seconds() / 60.0
-          print(f"File: {fname} | Generated (IST): {reel_dt:%Y-%m-%d %H:%M} | Age: {age_min:.1f} min")
-          if reel_dt.date() != now_ist.date() or age_min > 180 or age_min < -5:
-              raise SystemExit("Skipping publish: no fresh reel generated for this slot.")
+          now = datetime.datetime.now(ist)
+
+          if cron_expr == "13 3 * * *":
+              target = now.replace(hour=8, minute=59, second=30, microsecond=0)
+          elif cron_expr == "13 12 * * *":
+              target = now.replace(hour=17, minute=59, second=30, microsecond=0)
+          else:
+              print("Manual run -> waiting 60s for GitHub Pages deploy...")
+              time.sleep(60)
+              raise SystemExit(0)
+
+          wait_sec = (target - now).total_seconds()
+          print(f"Now (IST): {now:%Y-%m-%d %H:%M:%S} | Target (IST): {target:%H:%M:%S} | Wait: {wait_sec:.0f}s")
+
+          if 0 < wait_sec <= 3600:
+              time.sleep(wait_sec)
+          else:
+              print("Already past target window -> waiting 60s for GitHub Pages deploy...")
+              time.sleep(60)
           EOF
 
       - name: Publish Reel to Instagram
-        if: ${{ (inputs.mode || 'full') != 'generate' }}
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python -u publish.py
-
-      - name: Mark Reel As Published
-        if: ${{ success() && (inputs.mode || 'full') != 'generate' }}
-        run: |
-          python - <<'EOF'
-          import json
-          meta = json.load(open("latest_meta.json", encoding="utf-8"))
-          open("last_published.txt", "w", encoding="utf-8").write(meta.get("filename", ""))
-          EOF
-          git config user.name "DailyReelBot"
-          git config user.email "bot@users.noreply.github.com"
-          git add last_published.txt
-          git commit -m "Mark reel as published" || exit 0
-          git push
