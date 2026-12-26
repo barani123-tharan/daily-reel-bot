@@ -1,5 +1,5 @@
 {
-  "day": 9,
+  "day": 10,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -9,7 +9,12 @@
     "Day 5: JavaScript Conditionals Masterclass Tamil",
     "Day 6: JavaScript Loops Masterclass Tamil",
     "Day 7: JS Functions Masterclass Tamil",
-    "Day 8: JS Array Methods Simplified"
+    "Day 8: JS Array Methods Simplified",
+    "[realworld] IRCTC SEAT LOCKING SECRET"
   ],
+  "completed_topics": [
+    "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking"
+  ],
+  "last_bucket": "realworld",
   "analytics_log": []
 }

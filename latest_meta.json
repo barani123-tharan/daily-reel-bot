@@ -1,6 +1,8 @@
 {
-  "filename": "reel_day8_1798300913.mp4",
-  "caption": "Innuma array-ku for loop use panreenga? 🤯 Use Map, Filter, Reduce like a PRO! Day 08 of Full Stack Masterclass.\n\n✅ Map - Transform data\n✅ Filter - Selection logic\n✅ Reduce - Calculate single value\n✅ No mutation - Original data is safe!\n\nNeenga unga code-la edhu adhigama use panreenga? Comment pannunga! 👇\n\n#JavaScriptTamil #TamilTech #WebDevTamil #CodingTamil #FullStackTamil #MapFilterReduce #ReactTamil #JSBasics #TamilProgrammers #FrontendTamil",
-  "title": "JS Array Methods Simplified",
-  "day": 8
+  "filename": "reel_irctc_tatkal_la_2_pe_1798303576.mp4",
+  "caption": "IRCTC Tatkal-la orae seat rendu perukku book aagama epdi thadukuranga? \n\nMillions of users click panrappo, race condition handle panna logic idhu dhaan:\n✅ Distributed Locking using Redis\n✅ Row-level locking in Database\n✅ TTL (Time To Live) for payment timeouts\n\nSave this before your next System Design interview! \n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nPessimistic locking fast-a illa Optimistic-a? Comment pannunga!\n\n#irctc #systemdesign #backend #codingtamil #distributedlocks #softwareengineering",
+  "title": "IRCTC SEAT LOCKING SECRET",
+  "topic": "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
+  "bucket": "realworld",
+  "day": 9
 }
