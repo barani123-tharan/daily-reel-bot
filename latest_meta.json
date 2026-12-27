@@ -1,8 +1,12 @@
 {
-  "filename": "reel_401_vs_403_error_ner_1798366115.mp4",
-  "caption": "Devs, 401 ungalukku enna theriyum nu ninaikireenga? Let's clear this confusion once and for all! 🔥\n\n- 401 Unauthorized: Credentials missing or invalid.\n- 403 Forbidden: You are logged in, but NO permission!\n\nSave this before your next interview or bug fix! Share this with your backend squad.\n\nIndha maadhiri real dev secrets-ku follow pannunga.\n\nWhich error do you hit more often?\n\n#TamilTech #WebDev #BackendDev #API #CodingMistakes #TamilCoders",
-  "title": "401 vs 403 API Confusion",
-  "topic": "401 vs 403 error — neraiya freshers render panra auth mistake",
-  "bucket": "security",
-  "day": 10
+  "filename": "reel_shallow_copy_vs_deep_1798394705.mp4",
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "caption": "Spread operator {...obj} unga data-va thiruda pogudha? 😱\n\nJavascript-la spread operator use panna ellam set aagidum nu ninaikaadhinga. Indha 3 vishayam dhaan difference:\n\n✅ Level 1 copy matum dhaan safe.\n❌ Nested objects reference-a dhaan copy aagum.\n🚀 structuredClone dhaan ippo trend-u!\n\nSave this before your next interview or deploy! Indha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nDeep copy panna neenga edhu use pannuvinga? structuredClone or Lodash?",
+  "title": "Spread Operator Interview Trap",
+  "topic": "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?",
+  "bucket": "interview",
+  "day": 11
 }
