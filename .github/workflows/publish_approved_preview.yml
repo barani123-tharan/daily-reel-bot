@@ -1,0 +1,146 @@
+name: Publish Approved 3D Reel Once
+on:
+  push:
+    branches: ['publish/preview-52147106880']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: daily-reel-bot
+  cancel-in-progress: false
+jobs:
+  publish-approved-preview:
+    if: ${{ github.run_attempt == 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download the approved preview artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tamil-3d-preview
+          repository: ${{ github.repository }}
+          run-id: 52147106880
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/approved-preview
+      - name: Install HTTP client
+        run: python -m pip install requests
+      - name: Check duplicates, host exact preview, and publish once
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          PREVIEW_DIR: ${{ runner.temp }}/approved-preview
+          PUBLISH_RECEIPT: ${{ runner.temp }}/publish-receipt.json
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, shutil, subprocess, time
+          from pathlib import Path
+          import requests
+          
+          src = Path(os.environ["PREVIEW_DIR"])
+          receipt = Path(os.environ["PUBLISH_RECEIPT"])
+          data = json.loads((src / "latest_meta.json").read_text(encoding="utf-8"))
+          video = src / "tamil-3d-preview.mp4"
+          filename = data["filename"]
+          assert re.fullmatch(r"reel_[a-z0-9_]+\.mp4", filename), "Unexpected reel filename"
+          expected = "e29fbb997732cd7b1afec800dee1c4d82311ff196d59ec3835f5ef96bd4e3daf"
+          assert hashlib.sha256(video.read_bytes()).hexdigest() == expected, "Preview artifact hash mismatch"
+          caption = data["caption"].strip()
+          assert caption, "Empty caption"
+          token = os.environ["IG_ACCESS_TOKEN"].strip()
+          uid = os.environ["IG_USER_ID"].strip()
+          assert token and uid, "Instagram credentials not configured"
+          host = "https://graph.instagram.com/v21.0" if token.startswith("IG") else "https://graph.facebook.com/v21.0"
+          headers = {"Authorization": "Bearer " + token}
+          def api(method, path, **kw):
+              try:
+                  response = requests.request(method, host + "/" + path, headers=headers, timeout=60, **kw)
+              except requests.RequestException:
+                  raise RuntimeError("Instagram request failed or timed out; do not retry publishing blindly") from None
+              if not response.ok:
+                  try:
+                      err = response.json().get("error", {})
+                      code = err.get("code")
+                      subcode = err.get("error_subcode")
+                  except Exception:
+                      code = subcode = None
+                  raise RuntimeError(f"Instagram HTTP {response.status_code}; code={code}; subcode={subcode}")
+              return response.json()
+          def save(result):
+              receipt.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
+              print("PUBLISH_RECEIPT:",json.dumps(result,ensure_ascii=False))
+          def norm(value):
+              return " ".join(str(value).split()).casefold()
+          profile = api("GET",uid,params={"fields":"id,username"})
+          print("Target Instagram account:",profile.get("username","(username unavailable)"))
+          recent = api("GET",uid + "/media",params={"fields":"id,caption,permalink,timestamp","limit":50})
+          for item in recent.get("data",[]):
+              if norm(item.get("caption","")) == norm(caption):
+                  save({"status":"already_published","id":item["id"],"permalink":item.get("permalink"),"username":profile.get("username")})
+                  raise SystemExit(0)
+          print("Duplicate check passed: none of the 50 most recent media has the same caption.")
+          # Only the exact already-rendered video is written to main; leave code, latest_meta and history intact.
+          subprocess.run(["git","pull","--ff-only","origin","main"],check=True)
+          dst = Path(filename)
+          if dst.exists() and hashlib.sha256(dst.read_bytes()).hexdigest() != expected:
+              raise RuntimeError("Filename collision; not overwriting existing reel")
+          if not dst.exists():
+              shutil.copy2(video,dst)
+              subprocess.run(["git","config","user.name","DailyReelBot"],check=True)
+              subprocess.run(["git","config","user.email","bot@users.noreply.github.com"],check=True)
+              subprocess.run(["git","add","--",filename],check=True)
+              subprocess.run(["git","commit","-m","Host user-approved 3D preview reel for Instagram"],check=True)
+              subprocess.run(["git","push","origin","HEAD:main"],check=True)
+          owner,repo=os.environ["GITHUB_REPOSITORY"].split("/")
+          url=f"https://{owner}.github.io/{repo}/{filename}"
+          for i in range(30):
+              try:
+                  res=requests.get(url,timeout=20)
+                  if res.ok and hashlib.sha256(res.content).hexdigest()==expected:
+                      print("GitHub Pages file verified byte-for-byte.")
+                      break
+              except requests.RequestException:
+                  pass
+              time.sleep(10)
+          else:
+              raise RuntimeError("GitHub Pages has not served the exact video; no Instagram post made")
+          container = api("POST",uid+"/media",data={"media_type":"REELS","video_url":url,"caption":caption})
+          creation = container["id"]
+          print("Instagram container created:",creation)
+          for _ in range(30):
+              time.sleep(10)
+              status=api("GET",creation,params={"fields":"status_code"}).get("status_code")
+              print("Container status:",status)
+              if status=="FINISHED":
+                  break
+              if status in ("ERROR","EXPIRED"):
+                  raise RuntimeError("Instagram failed to process the preview")
+          else:
+              raise RuntimeError("Instagram processing timed out; publish was not attempted")
+          # This is intentionally a single publication call with no automatic retry.
+          result=api("POST",uid+"/media_publish",data={"creation_id":creation})
+          media_id=result["id"]
+          record={"status":"published","id":media_id,"username":profile.get("username"),"video_sha256":expected}
+          save(record)
+          for _ in range(5):
+              try:
+                  info=api("GET",media_id,params={"fields":"id,permalink,media_type,timestamp"})
+                  if info.get("permalink"):
+                      record.update({"permalink":info["permalink"],"timestamp":info.get("timestamp")})
+                      save(record)
+                      break
+              except RuntimeError:
+                  pass
+              time.sleep(6)
+          PY
+      - name: Save publication receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-publication-receipt
+          path: ${{ runner.temp }}/publish-receipt.json
+          if-no-files-found: error
