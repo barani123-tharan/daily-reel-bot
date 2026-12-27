@@ -1,5 +1,5 @@
 {
-  "day": 10,
+  "day": 11,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -10,11 +10,13 @@
     "Day 6: JavaScript Loops Masterclass Tamil",
     "Day 7: JS Functions Masterclass Tamil",
     "Day 8: JS Array Methods Simplified",
-    "[realworld] IRCTC SEAT LOCKING SECRET"
+    "[realworld] IRCTC SEAT LOCKING SECRET",
+    "[security] 401 vs 403 API Confusion"
   ],
   "completed_topics": [
-    "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking"
+    "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
+    "401 vs 403 error — neraiya freshers render panra auth mistake"
   ],
-  "last_bucket": "realworld",
+  "last_bucket": "security",
   "analytics_log": []
 }

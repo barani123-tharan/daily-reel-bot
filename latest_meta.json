@@ -1,8 +1,8 @@
 {
-  "filename": "reel_irctc_tatkal_la_2_pe_1798303576.mp4",
-  "caption": "IRCTC Tatkal-la orae seat rendu perukku book aagama epdi thadukuranga? \n\nMillions of users click panrappo, race condition handle panna logic idhu dhaan:\n✅ Distributed Locking using Redis\n✅ Row-level locking in Database\n✅ TTL (Time To Live) for payment timeouts\n\nSave this before your next System Design interview! \n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nPessimistic locking fast-a illa Optimistic-a? Comment pannunga!\n\n#irctc #systemdesign #backend #codingtamil #distributedlocks #softwareengineering",
-  "title": "IRCTC SEAT LOCKING SECRET",
-  "topic": "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
-  "bucket": "realworld",
-  "day": 9
+  "filename": "reel_401_vs_403_error_ner_1798366115.mp4",
+  "caption": "Devs, 401 ungalukku enna theriyum nu ninaikireenga? Let's clear this confusion once and for all! 🔥\n\n- 401 Unauthorized: Credentials missing or invalid.\n- 403 Forbidden: You are logged in, but NO permission!\n\nSave this before your next interview or bug fix! Share this with your backend squad.\n\nIndha maadhiri real dev secrets-ku follow pannunga.\n\nWhich error do you hit more often?\n\n#TamilTech #WebDev #BackendDev #API #CodingMistakes #TamilCoders",
+  "title": "401 vs 403 API Confusion",
+  "topic": "401 vs 403 error — neraiya freshers render panra auth mistake",
+  "bucket": "security",
+  "day": 10
 }
