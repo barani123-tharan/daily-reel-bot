@@ -27,3 +27,47 @@ jobs:
         with:
           name: presenter-preview
           path: presenter-smoke.mp4
+
+  tamil-reel-preview:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install video rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg xvfb xauth libgl1-mesa-dri fonts-noto-core fonts-lohit-taml fonts-dejavu-core
+          python -m pip install -r requirements.txt
+          playwright install --with-deps chromium
+      - name: Render full Tamil reel (no publishing)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REEL_3D_PRESENTER: blender
+          REQUIRE_REAL_VIDEO: 'true'
+          REQUIRE_LIPSYNC: 'false'
+          REQUIRE_GEMINI_TTS: 'true'
+        run: |
+          python -u generate.py
+          python - <<'PY'
+          import json
+          import shutil
+          from pathlib import Path
+          meta = json.loads(Path("latest_meta.json").read_text())
+          source = Path(meta["filename"])
+          if source.parent != Path(".") or not source.is_file() or source.suffix != ".mp4":
+              raise RuntimeError("Missing freshly generated preview")
+          out = Path("preview-output")
+          out.mkdir(exist_ok=True)
+          shutil.copy2(source, out / "tamil-3d-preview.mp4")
+          shutil.copy2("latest_meta.json", out / "latest_meta.json")
+          PY
+      - name: Upload full-length private preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: tamil-3d-preview
+          path: preview-output/
+          if-no-files-found: error
