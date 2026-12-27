@@ -170,12 +170,21 @@ def main(audio, output):
             hand.location.z = .50+.13*sway
             arm.keyframe_insert(data_path="rotation_euler", frame=frame)
             hand.keyframe_insert(data_path="location", frame=frame)
-    scene.render.image_settings.file_format = "FFMPEG"
-    scene.render.ffmpeg.format = "MPEG4"
-    scene.render.ffmpeg.codec = "H264"
-    scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
-    scene.render.filepath = str(Path(output).resolve())
-    bpy.ops.render.render(animation=True)
+    # Blender 5 removed FFMPEG from image_settings.file_format.
+    # PNG frames + system FFmpeg works across Blender 3.x/4.x/5.x.
+    import subprocess
+    import tempfile
+    target = Path(output).resolve()
+    with tempfile.TemporaryDirectory(prefix="blender-frames-", dir=target.parent) as raw:
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.filepath = str(Path(raw) / "frame_")
+        bpy.ops.render.render(animation=True)
+        subprocess.run([
+            "ffmpeg", "-v", "error", "-y", "-framerate", str(FPS),
+            "-start_number", "1", "-i", str(Path(raw) / "frame_%04d.png"),
+            "-frames:v", str(len(levels)), "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-crf", "20", "-movflags", "+faststart", str(target)
+        ], check=True)
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--")+1:]
