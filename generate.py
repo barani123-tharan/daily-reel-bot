@@ -13,10 +13,7 @@ import wave
 import requests
 from playwright.sync_api import sync_playwright
 
-try:
-    from video_engine import validate_video
-except ImportError:
-    validate_video = None
+from video_engine import validate_video, presenter_mode, add_presenter
 
 # ====== CUSTOMIZE HERE ======
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
@@ -1496,22 +1493,18 @@ def assemble_final_reel(clips, timings, rendered, output_path):
 
 
 def check_final_mp4(path):
-    if validate_video is not None:
-        info = validate_video(path, min_duration=26.0)
-        if not info["has_audio"]:
-            raise RuntimeError("Final Reel has no audio stream.")
-        if info["width"] != 1080 or info["height"] != 1920:
-            raise RuntimeError(f"Expected 1080x1920, got {info['width']}x{info['height']}")
-        return info
-    dur = get_duration(path)
-    if dur < 26.0 or not os.path.exists(path):
-        raise RuntimeError(f"Invalid final MP4: {path} ({dur:.2f}s)")
-    return {"path": path, "duration": dur, "width": 1080, "height": 1920, "has_audio": True}
+    info = validate_video(path, min_duration=26.0)
+    if not info["has_audio"]:
+        raise RuntimeError("Final Reel has no audio stream.")
+    if (info["width"], info["height"]) != (1080, 1920):
+        raise RuntimeError(f"Expected 1080x1920, got {info['width']}x{info['height']}")
+    return info
 
 
 def main():
     global ACTIVE_THEME
 
+    mode = presenter_mode()
     state = load_state()
     bucket, topic, badge_hint = pick_viral_topic(state)
     ACTIVE_THEME = (
@@ -1547,6 +1540,8 @@ def main():
     print("Assembling final Viral Reel with progress bar + UI pop SFX...")
     assemble_final_reel(clips, timings, rendered, filename)
 
+    presenter = add_presenter(filename, voice_wav, mode)
+    print(f"Presenter: {presenter}")
     final_info = check_final_mp4(filename)
     print(f"Final MP4 validated: {final_info}")
 
@@ -1565,6 +1560,7 @@ def main():
 
     meta = {
         "filename": filename,
+        "presenter": presenter,
         "caption": data["caption"],
         "title": data["title"],
         "topic": topic,
@@ -1579,3 +1575,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
