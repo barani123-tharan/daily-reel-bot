@@ -1,0 +1,60 @@
+name: Offline Phonetic Lip Sync Preview
+on:
+  push:
+    branches: ['upgrade/phonetic-lipsync-preview']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tamil-phonetic-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install free local tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg xvfb xauth libgl1-mesa-dri espeak-ng unzip
+      - name: Install pinned Rhubarb release (MIT)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rhubarb"
+          gh release download v1.13.0 --repo DanielSWolf/rhubarb-lip-sync --pattern '*Linux*.zip' --dir "$RUNNER_TEMP/rhubarb"
+          unzip -q "$RUNNER_TEMP"/rhubarb/*.zip -d "$RUNNER_TEMP/rhubarb"
+          binary="$(find "$RUNNER_TEMP/rhubarb" -type f -name rhubarb -print -quit)"
+          test -n "$binary"
+          chmod +x "$binary"
+          dirname "$binary" >> "$GITHUB_PATH"
+      - name: Render Tamil speech mouth cues offline
+        env:
+          REEL_3D_PRESENTER: blender
+          REEL_LOCAL_VISEMES: rhubarb
+        run: |
+          python -m py_compile video_engine.py render_presenter.py
+          espeak-ng -v ta -s 175 -w tamil-sample.wav 'வணக்கம்! இன்று பைத்தான் பற்றி பேசலாம். புதிய மாறியை உருவாக்கலாம்.'
+          python - <<'PY'
+          import wave
+          import subprocess
+          from video_engine import add_presenter, presenter_mode, validate_video
+          with wave.open("tamil-sample.wav","rb") as w:
+              duration=w.getnframes()/w.getframerate()
+          subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i",
+              f"color=c=0x153b37:s=1080x1920:r=30:d={duration}",
+              "-i","tamil-sample.wav","-c:v","libx264","-pix_fmt","yuv420p",
+              "-c:a","aac","-shortest","phonetic-preview.mp4"],check=True)
+          result=add_presenter("phonetic-preview.mp4","tamil-sample.wav",presenter_mode())
+          info=validate_video("phonetic-preview.mp4")
+          assert result["lip_sync"].startswith("Rhubarb phonetic"), result
+          assert info["has_audio"] and (info["width"],info["height"])==(1080,1920)
+          print("Phonetic preview validated:", result, info)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tamil-phonetic-preview
+          path: phonetic-preview.mp4
+          if-no-files-found: error
