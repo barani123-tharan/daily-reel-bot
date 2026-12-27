@@ -2,6 +2,7 @@ import json
 import os
 import time
 import requests
+from publish_ledger import already_published
 
 IG_ACCESS_TOKEN = os.environ["IG_ACCESS_TOKEN"].strip()
 IG_USER_ID = os.environ["IG_USER_ID"].strip()
@@ -27,6 +28,11 @@ def wait_for_pages(video_url, timeout=300):
 
 
 def publish_reel(video_url, caption):
+    marker = "[reel:" + video_url.rsplit("/", 1)[-1].removesuffix(".mp4") + "]"
+    if already_published(API_HOST, IG_ACCESS_TOKEN, IG_USER_ID, marker):
+        print("Already published this exact reel; skipping duplicate.")
+        return
+    caption = caption + "\n\n" + marker
     # Step 1: Create Reel container
     create_url = f"{API_HOST}/{IG_USER_ID}/media"
     payload = {
@@ -44,11 +50,13 @@ def publish_reel(video_url, caption):
     status_url = f"{API_HOST}/{creation_id}"
     for _ in range(24):
         time.sleep(10)
-        s = requests.get(
+        status_response = requests.get(
             status_url,
             params={"fields": "status_code,status", "access_token": IG_ACCESS_TOKEN},
             timeout=30,
-        ).json()
+        )
+        status_response.raise_for_status()
+        s = status_response.json()
         print("Processing status:", s)
         code = s.get("status_code")
         if code == "FINISHED":
@@ -60,6 +68,10 @@ def publish_reel(video_url, caption):
 
     # Step 3: Publish Reel
     pub_url = f"{API_HOST}/{IG_USER_ID}/media_publish"
+    # Recheck immediately before publication. Do not retry an ambiguous POST.
+    if already_published(API_HOST, IG_ACCESS_TOKEN, IG_USER_ID, marker):
+        print("Already published; skipping duplicate.")
+        return
     pub = requests.post(
         pub_url,
         data={"creation_id": creation_id, "access_token": IG_ACCESS_TOKEN},
@@ -67,7 +79,11 @@ def publish_reel(video_url, caption):
     )
     print("Publish response:", pub.text)
     pub.raise_for_status()
-    print("Reel published successfully! Media ID:", pub.json().get("id"))
+    media_id = pub.json()["id"]
+    print("Reel published successfully! Media ID:", media_id)
+    detail = requests.get(f"{API_HOST}/{media_id}", params={"fields":"permalink","access_token":IG_ACCESS_TOKEN},timeout=30)
+    if detail.ok:
+        print("Instagram permalink:", detail.json().get("permalink"))
 
 
 def main():
@@ -81,3 +97,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

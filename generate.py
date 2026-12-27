@@ -38,8 +38,8 @@ NARRATOR_STYLE = (
 )
 
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
-TARGET_MIN_SEC = 34.0
-TARGET_MAX_SEC = 48.0
+TARGET_MIN_SEC = 24.0
+TARGET_MAX_SEC = 36.0
 # ============================
 
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
@@ -429,7 +429,7 @@ def call_gemini_json(prompt, text_models):
 def generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context=""):
     prompt = f"""
 You are a top Tamil Tech Instagram Reels strategist helping a coding page break past 100-200 views and attract NEW followers.
-Create a punchy, scroll-stopping **36-46 second** standalone Reel that feels like a mini thriller/secret reveal — ZERO boring textbook vibe!
+Create a punchy, scroll-stopping **26-34 second** standalone Reel that feels like a mini thriller/secret reveal — ZERO boring textbook vibe!
 
 TOPIC: {topic}
 CATEGORY: {bucket.upper()}
@@ -441,7 +441,7 @@ STRICT ANTI-SERIES RULES:
 - Every Reel MUST stand 100% alone so a complete stranger scrolling Reels gets instant value and wants to follow.
 
 EXACT 7-SCENE VIRAL STRUCTURE (fast, tight, zero fluff):
-1. "hook": Instant shocking mistake/secret/curiosity headline (2-4 words MAX, e.g. "API KEY LEAKED?!", "2X MONEY CUT?!", "90% FAIL THIS!"). Elements: 1 visual proof (`url_bar` or `code_card`) + 1 `alert_card` showing the disaster/surprise. Zero greeting!
+1. "hook": Instant shocking mistake/secret/curiosity headline (2-4 words MAX, e.g. "API KEY LEAKED?!", "2X MONEY CUT?!", "90% FAIL THIS!"). Elements: 1 visual proof (`url_bar` or `code_card`) + 1 `alert_card` showing the disaster/surprise. Zero greeting! Show the result or mistake immediately in the first frame; deliver the answer by second 4. No unverified statistics or claims about private company systems.
 2. "title": Why developers fall for this or the core matchup (`dual_compare` OR bold short headline) + `badge_pill` ("{badge_hint}").
 3. "point" (step 1): 1st crisp visual reason/mechanism (2 elements: e.g. `code_card` + `alert_card` OR `ok_card`).
 4. "point" (step 2): 2nd crisp visual reason/example (2 elements: e.g. `chips_row` + `ok_card` OR `modal_popup` + `alert_card`).
@@ -454,7 +454,7 @@ LANGUAGE & VOICE RULES (CRITICAL!):
 - STRICTLY NO bookish Tamil words ("மதிப்பு", "பயன்படுத்தவும்", "மாறுகின்ற", "தெரிந்துகொள்ளுங்கள்"). Talk like a sharp Chennai/TN dev friend!
 - NO emojis or hashtags inside `voice_text`.
 - `sub_text` (on-screen caption): Short punchy Romanized Tanglish matching `voice_text` naturally (e.g. `"Oru chinna quote potta login bypass aagum!"`).
-- Total `voice_text` across ALL 7 scenes MUST be **82 to 108 words** (tight, energetic, high-retention ~36-45 seconds!).
+- Total `voice_text` across ALL 7 scenes MUST be **60 to 78 words** (tight, energetic, high-retention ~26-34 seconds!).
 
 CAPTION RULES (for Instagram Discover & New Followers):
 - Line 1: Bold scroll-stopping hook question in Tanglish/Tamil (before Instagram "...more" fold!).
@@ -493,9 +493,12 @@ Return ONLY valid JSON:
 """
     data = call_gemini_json(prompt, text_models)
     scenes = data.get("scenes", [])
-    if len(scenes) < 5:
-        raise RuntimeError(f"Script returned too few scenes: {len(scenes)}")
-    data["scenes"] = scenes[:7]
+    if len(scenes) != 7:
+        raise RuntimeError(f"Script must contain exactly seven scenes: {len(scenes)}")
+    expected = ["hook", "title", "point", "point", "point", "trick", "cta"]
+    if [sc.get("kind") for sc in scenes] != expected or any(not sc.get("voice_text") or not sc.get("sub_text") or not sc.get("elements") for sc in scenes):
+        raise ValueError("Invalid scene structure")
+    data["scenes"] = scenes
 
     # Safety strip in case Gemini sneaks "DAY 01" or "EP 01" anywhere
     strip_re = re.compile(r"\b(?:day|ep|episode)\s*#?\d+\b\s*[:—-]*\s*", re.IGNORECASE)
@@ -664,7 +667,7 @@ def lock_audio_tempo(in_wav, out_wav):
     dur = get_duration(in_wav)
     if TARGET_MIN_SEC <= dur <= TARGET_MAX_SEC:
         return in_wav, dur
-    target = 44.0 if dur > TARGET_MAX_SEC else 36.0
+    target = 32.0 if dur > TARGET_MAX_SEC else 26.0
     tempo = max(0.90, min(1.20, dur / target))
     if abs(tempo - 1.0) < 0.02:
         return in_wav, dur
@@ -756,7 +759,7 @@ html, body {{
 .bg-layer {{
   position: fixed;
   inset: 0;
-  background: {t['bg']};
+  background: linear-gradient(180deg, rgba(7,12,24,.95) 0%, rgba(7,12,24,.79) 42%, rgba(7,12,24,.14) 67%, rgba(7,12,24,.75) 100%);
   overflow: hidden;
 }}
 .arc {{
@@ -1245,7 +1248,7 @@ def chunk_sub_pills(sub_text, scene_dur, highlights=None):
     words = [w for w in str(sub_text or "").strip().split() if w]
     if not words:
         return []
-    groups = [" ".join(words[k : k + 4]) for k in range(0, len(words), 4)]
+    groups = [" ".join(words[k : k + 3]) for k in range(0, len(words), 3)]
     weights = [max(3, len(g)) for g in groups]
     total_w = sum(weights)
     span = max(0.6, scene_dur - 0.14)
@@ -1294,7 +1297,7 @@ def render_all_assets(scenes, timings):
         for i, scene in enumerate(scenes):
             _, _, dur = timings[i]
             base_png = f"mg_scene_{i}_base.png"
-            snap(build_scene_html(scene, "base"), base_png, transparent=False)
+            snap(build_scene_html(scene, "base"), base_png, transparent=True)
 
             els = (scene.get("elements") or [])[:3]
             el_entries = []
@@ -1303,11 +1306,11 @@ def render_all_assets(scenes, timings):
                 epath = f"mg_scene_{i}_el_{b}.png"
                 snap(build_scene_html(scene, f"el:{b}"), epath, transparent=True)
                 if n_el == 1:
-                    appear_t = 0.22
+                    appear_t = 0.0
                 elif n_el == 2:
-                    appear_t = 0.22 if b == 0 else min(dur * 0.45, max(0.5, dur - 1.0))
+                    appear_t = 0.0 if b == 0 else min(dur * 0.45, max(0.5, dur - 1.0))
                 else:
-                    appear_t = [0.20, min(dur * 0.35, max(0.6, dur - 1.6)), min(dur * 0.64, max(0.9, dur - 0.9))][b]
+                    appear_t = [0.0, min(dur * 0.35, max(0.6, dur - 1.6)), min(dur * 0.64, max(0.9, dur - 0.9))][b]
                 el_entries.append((max(0.05, appear_t), epath))
 
             pills = chunk_sub_pills(scene.get("sub_text", ""), dur, scene.get("sub_highlights", []))
@@ -1383,9 +1386,12 @@ def render_scene_clip(idx, asset, start_t, dur, full_audio_wav):
 
     audio_idx = 1 + len(asset["elements"]) + len(asset["subs"])
     cmd.extend(["-ss", f"{start_t:.3f}", "-t", f"{dur:.3f}", "-i", full_audio_wav])
+    if not os.path.isfile("3d_motion.mp4"):
+        raise RuntimeError("Required genuine Blender render is missing")
+    cmd.extend(["-stream_loop", "-1", "-i", "3d_motion.mp4"])
 
-    filters = []
-    prev = "0:v"
+    filters = [f"[{audio_idx+1}:v]scale=1080:1920,fps=30[bg3d]", "[bg3d][0:v]overlay=0:0[composited]"]
+    prev = "composited"
     for b, (st, _) in enumerate(asset["elements"]):
         in_i = 1 + b
         end_anim = st + 0.26
@@ -1497,16 +1503,13 @@ def assemble_final_reel(clips, timings, rendered, output_path):
 
 def check_final_mp4(path):
     if validate_video is not None:
-        info = validate_video(path, min_duration=26.0)
+        info = validate_video(path, min_duration=20.0)
         if not info["has_audio"]:
             raise RuntimeError("Final Reel has no audio stream.")
         if info["width"] != 1080 or info["height"] != 1920:
             raise RuntimeError(f"Expected 1080x1920, got {info['width']}x{info['height']}")
         return info
-    dur = get_duration(path)
-    if dur < 26.0 or not os.path.exists(path):
-        raise RuntimeError(f"Invalid final MP4: {path} ({dur:.2f}s)")
-    return {"path": path, "duration": dur, "width": 1080, "height": 1920, "has_audio": True}
+    raise RuntimeError("Video validator not installed")
 
 
 def main():
@@ -1514,6 +1517,8 @@ def main():
 
     state = load_state()
     bucket, topic, badge_hint = pick_viral_topic(state)
+    if os.getenv("REEL_TEST_TOPIC") == "index":
+        bucket, topic, badge_hint = "realworld", "Why indexes make database lookups faster — explain with a concrete small SQL example, note tradeoffs and avoid guaranteed speed claims", "DATABASE SECRET"
     ACTIVE_THEME = (
         THEME_SETTING
         if THEME_SETTING in THEMES
@@ -1579,3 +1584,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
