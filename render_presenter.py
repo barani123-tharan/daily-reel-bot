@@ -4,6 +4,7 @@ Speech motion is an audio-energy approximation, not phoneme-accurate lip-sync.
 Invoke with blender -b -t 4 -P render_presenter.py -- narration.wav output.mp4.
 """
 import array
+import json
 import math
 import statistics
 import sys
@@ -68,7 +69,23 @@ def ear(name, loc, scale, material, parent):
 def aim(obj, target):
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
-def main(audio, output):
+# Rhubarb A-H/X cue mapping: width, height, tongue, teeth.
+VISEMES = {
+    "A": (.12,.012,0,0), "B": (.18,.035,0,1),
+    "C": (.15,.075,0,0), "D": (.17,.135,1,0),
+    "E": (.10,.085,0,0), "F": (.065,.055,0,0),
+    "G": (.15,.035,0,1), "H": (.14,.075,1,0),
+    "X": (.12,.012,0,0),
+}
+
+def main(audio, output, cue_path=None):
+    global FPS
+    cues = None
+    if cue_path:
+        cues = json.loads(Path(cue_path).read_text(encoding="utf-8"))["mouthCues"]
+        if not cues:
+            raise ValueError("No phonetic mouth cues")
+        FPS = 24
     levels = envelope(audio)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -133,12 +150,15 @@ def main(audio, output):
     ellipsoid("nose", (0,-.707,-.076), (.10,.055,.067), dark, head)
     mouth = ellipsoid("mouth", (0,-.635,-.26), (.135,.045,.035), mouthmat, head)
     tng = ellipsoid("tongue", (0,-.674,-.285), (.072,.016,.015), tongue, head)
+    tooth = ellipsoid("upper teeth", (0,-.682,-.24), (.10,.012,.001), white, head)
     bpy.ops.object.camera_add(location=(0,-7,2.15))
     camera = bpy.context.object
     aim(camera, (0,0,1.35))
     camera.data.type = "ORTHO"
     camera.data.ortho_scale = 3.15
     scene.camera = camera
+    cue_idx = 0
+    last_w, last_h = .135, .028
     for i, value in enumerate(levels):
         frame = i+1
         sec = i/FPS
@@ -147,10 +167,30 @@ def main(audio, output):
         head.location.z = 1.75 + .022*math.sin(sec*2.4)
         head.keyframe_insert(data_path="rotation_euler", frame=frame)
         head.keyframe_insert(data_path="location", frame=frame)
-        mouth.scale = (.135+.032*pulse,.048,.028+.12*pulse)
+        if cues:
+            at = (i+.5)/FPS
+            while cue_idx+1 < len(cues) and at >= cues[cue_idx]["end"]:
+                cue_idx += 1
+            cue = cues[cue_idx]
+            shape = cue["value"] if cue["start"] <= at < cue["end"] else "X"
+            w,h,tongue_on,teeth_on = VISEMES[shape]
+            # A/X must close promptly; otherwise blend a small amount for coarticulation.
+            if shape not in ("A","X"):
+                w,h = w*.84+last_w*.16, h*.84+last_h*.16
+            last_w,last_h = w,h
+            mouth.scale = (w,.048,h)
+            tng.scale = (.073,.017,.035 if tongue_on else .001)
+            tng.location.z = -.27-.045*tongue_on
+            tooth.scale = (.10,.012,.016 if teeth_on else .001)
+            tooth.location.y = -.685 if teeth_on else -.59
+        else:
+            mouth.scale = (.135+.032*pulse,.048,.028+.12*pulse)
+            tng.scale = (.073,.017,.006+.034*pulse)
+            tng.location.z = -.27-.045*pulse
+            tooth.location.y = -.59
+        tooth.keyframe_insert(data_path="scale", frame=frame)
+        tooth.keyframe_insert(data_path="location", frame=frame)
         mouth.keyframe_insert(data_path="scale", frame=frame)
-        tng.scale = (.073,.017,.006+.034*pulse)
-        tng.location.z = -.27-.045*pulse
         tng.keyframe_insert(data_path="scale", frame=frame)
         tng.keyframe_insert(data_path="location", frame=frame)
         blink_phase = sec % 3.8
@@ -188,6 +228,6 @@ def main(audio, output):
 
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--")+1:]
-    if len(args) != 2:
-        raise SystemExit("Expected narration.wav output.mp4")
+    if len(args) not in (2, 3):
+        raise SystemExit("Expected narration.wav output.mp4 [cues.json]")
     main(*args)
