@@ -47,13 +47,40 @@ def presenter_mode():
     return mode
 
 
-def run_blender(audio_path, out_path):
+def phonetic_cues(audio_path, output):
+    """Offline Rhubarb phonetic cues; language-independent, not Tamil-certified."""
+    executable = shutil.which("rhubarb")
+    if not executable:
+        raise RuntimeError("Rhubarb requested but not installed")
+    output = Path(output)
+    wav = output.with_suffix(".wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio_path),
+        "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(wav)], check=True)
+    subprocess.run([executable, "-r", "phonetic", "-f", "json", "-o", str(output),
+        str(wav)], check=True, timeout=180)
+    data = json.loads(output.read_text(encoding="utf-8"))
+    cues = data["mouthCues"]
+    allowed = set("ABCDEFGHX")
+    if len(cues) < 2 or not all(c["value"] in allowed and
+           0 <= c["start"] < c["end"] for c in cues):
+        raise RuntimeError("Malformed phonetic cues")
+    if any(b["start"] < a["end"]-.015 for a,b in zip(cues,cues[1:])):
+        raise RuntimeError("Overlapping phonetic cues")
+    if not any(c["value"] not in {"A","X"} for c in cues):
+        raise RuntimeError("No speech mouth shapes in phonetic cues")
+    print("Rhubarb cues:", len(cues), "shapes:", sorted({c["value"] for c in cues}))
+    return output
+
+
+def run_blender(audio_path, out_path, cue_path=None):
     executable = shutil.which("blender")
     if not executable:
         raise RuntimeError("Blender is not installed. Install Blender or select clip mode.")
     script = Path(__file__).with_name("render_presenter.py")
     cmd = [executable, "-b", "-t", "4", "-P", str(script), "--",
            str(Path(audio_path).resolve()), str(Path(out_path).resolve())]
+    if cue_path is not None:
+        cmd.append(str(Path(cue_path).resolve()))
     if os.name == "posix" and not os.getenv("DISPLAY") and shutil.which("xvfb-run"):
         cmd = ["xvfb-run", "-a"] + cmd
     env = dict(os.environ)
@@ -97,8 +124,16 @@ def add_presenter(base_video, narration, mode=None):
         tmp = Path(temp)
         motion = tmp / "motion.mp4"
         if mode == "blender":
-            run_blender(audio, motion)
-            sync = "audio-energy approximation"
+            local = os.getenv("REEL_LOCAL_VISEMES", "energy").strip().lower()
+            if local == "rhubarb":
+                cues = phonetic_cues(audio, tmp / "mouth_cues.json")
+                run_blender(audio, motion, cues)
+                sync = "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+            elif local == "energy":
+                run_blender(audio, motion)
+                sync = "audio-energy approximation"
+            else:
+                raise RuntimeError("REEL_LOCAL_VISEMES must be energy or rhubarb")
         elif mode == "clip":
             source = Path(os.getenv("PRESENTER_VIDEO", "assets/presenter.mp4"))
             validate_video(source, min_duration=.5)
@@ -133,3 +168,4 @@ def add_presenter(base_video, narration, mode=None):
             raise RuntimeError("Presenter composition changed reel duration")
         os.replace(result, base)
     return {"presenter": mode, "lip_sync": sync}
+
