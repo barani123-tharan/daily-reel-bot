@@ -1543,12 +1543,14 @@ def main():
     trends = live_signals(state.get("used_trend_urls", [])) if CONTENT_KIND == "tech" else []
     prior = state.get("completed_topics", [])
     data = generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context, trends, prior)
-    chosen, trend = choose_topic(data, topic, trends, prior)
-    if not trend and str(data.get("topic", "")).strip() != topic:
-        data = generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context, [], prior)
-        chosen, trend = topic, None
+    if CONTENT_KIND != "tech":
+        chosen, trend = data["topic"], None
+    else:
+        chosen, trend = choose_topic(data, topic, trends, prior)
+        if not trend and str(data.get("topic", "")).strip() != topic:
+            data = generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context, [], prior)
+            chosen, trend = topic, None
     topic = chosen
-    slug = re.sub(r"[^a-z0-9]+", "_", topic.lower()).strip("_")[:20] or "topic"
     print("Selected topic:", topic, "| trend:", trend or "evergreen fallback")
     for attempt in range(2):
         scenes = data["scenes"]
@@ -1575,6 +1577,9 @@ def main():
         print(f"Rendering Scene {i + 1}/{len(scenes)} [{scenes[i].get('kind')}] ({st:.2f}s -> {st+dur:.2f}s)...")
         clips.append(render_scene_clip(i, rendered[i], st, dur, voice_wav))
 
+    if CONTENT_KIND != "tech":
+        topic = data["topic"]
+    slug = re.sub(r"[^a-z0-9]+", "_", topic.lower()).strip("_")[:20] or "topic"
     filename = f"reel_{slug}_{int(time.time())}.mp4"
     print("Assembling final Viral Reel with progress bar + UI pop SFX...")
     assemble_final_reel(clips, timings, rendered, filename)
@@ -1605,6 +1610,7 @@ def main():
         "trend_source": trend,
         "scheduled_slot": os.getenv("REEL_SLOT") or (target_for(os.getenv("REEL_CRON", "")) or (None,None))[1],
         "content_kind": CONTENT_KIND,
+        "script_source": data.get("script_source","gemini"),
         "caption": data["caption"],
         "title": data["title"],
         "topic": topic,

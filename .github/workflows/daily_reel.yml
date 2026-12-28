@@ -1,8 +1,6 @@
 name: Daily Auto Instagram Reel
 on:
   schedule:
-    - cron: '44 9 28 12 *' # Dec 28 only: 15:14 prep -> 15:27 publish
-    - cron: '45 9 28 12 *' # Dec 28 only: 15:15 backup
     - cron: '30 18 * * *'  # 00:00 IST: prepare all four
     - cron: '53 18 * * *'  # 00:23 IST: recover missing renders
     - cron: '40 2 * * *'   # 08:10 IST -> 08:30
@@ -18,14 +16,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Prepare: midnight batch. Scheduled: publish the current slot. Extra: immediate additional Reel.'
+        description: 'Prepare: midnight batch. Scheduled: publish the current slot. Relationship_test: one-time authorized relationship test. Extra: immediate additional Reel.'
         type: choice
         required: true
         default: scheduled
         options:
           - scheduled
           - prepare
-          - example
+          - relationship_test
           - extra
 concurrency:
   group: daily-reel-bot
@@ -70,13 +68,13 @@ jobs:
           test -n "$binary"
           chmod +x "$binary"
           dirname "$binary" >> "$GITHUB_PATH"
-      - name: Install lightweight example renderer
-        if: steps.slot.outputs.action == 'example'
+      - name: Install lightweight relationship test renderer
+        if: steps.slot.outputs.action == 'test'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml
           pip install -r requirements.txt
-          playwright install chromium
+          playwright install --with-deps chromium
       - name: Install publishing dependencies
         if: steps.slot.outputs.action == 'publish'
         run: |
@@ -89,7 +87,7 @@ jobs:
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
       - name: Generate original Tamil videos
-        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         env:
           REEL_3D_PRESENTER: ${{ vars.REEL_3D_PRESENTER || 'blender' }}
           REEL_LOCAL_VISEMES: ${{ vars.REEL_LOCAL_VISEMES || 'rhubarb' }}
@@ -105,8 +103,8 @@ jobs:
         run: |
           if [ "${{ steps.slot.outputs.action }}" = prepare ]; then
             python -u daily_batch.py prepare
-          elif [ "${{ steps.slot.outputs.action }}" = example ]; then
-            python -u daily_batch.py example
+          elif [ "${{ steps.slot.outputs.action }}" = test ]; then
+            python -u daily_batch.py test
           else
             python -u generate.py
           fi
@@ -119,13 +117,13 @@ jobs:
           git diff --cached --quiet || git commit -m "Auto-generate 59-second Tamil reel"
           git push
       - name: Automatically publish selected slot
-        if: steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python -u publish.py
       - name: Persist publication receipt
-        if: always() && (steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra')
+        if: always() && (steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra')
         run: |
           if test -d publish_receipts; then
             git add publish_receipts/

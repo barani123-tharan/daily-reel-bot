@@ -11,6 +11,7 @@ import requests
 
 from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOT_DETAILS
 from video_engine import validate_video
+from daily_batch import TEST_DATE, TEST_SLOT
 
 TOKEN = os.environ["IG_ACCESS_TOKEN"].strip()
 UID = os.environ["IG_USER_ID"].strip()
@@ -88,6 +89,12 @@ def wait_for_pages(url, expected):
         time.sleep(10)
     raise RuntimeError("Exact MP4 not hosted; publication skipped")
 
+def check_manual_test(slot):
+    if slot:
+        now = datetime.now(IST)
+        if slot != TEST_SLOT or now.date() != TEST_DATE or (now.hour,now.minute) >= (16,15):
+            raise RuntimeError("One-time test authorization expired; no publication")
+
 def main():
     meta=json.loads(Path(os.getenv("REEL_META_PATH","latest_meta.json")).read_text(encoding="utf-8"))
     filename=meta["filename"]
@@ -101,7 +108,11 @@ def main():
         raise RuntimeError("Empty caption")
     cron=os.getenv("REEL_CRON","")
     target=target_for(cron)
-    scheduled_slot = target[1] if target else None
+    manual_test = os.getenv("REEL_ONE_OFF_SLOT","")
+    check_manual_test(manual_test)
+    if manual_test and (target or meta.get("content_kind") != "relationship"):
+        raise RuntimeError("One-off test metadata or cron mismatch")
+    scheduled_slot = manual_test or (target[1] if target else None)
     slot = scheduled_slot or "manual-"+filename.removesuffix(".mp4")
     if scheduled_slot and meta.get("scheduled_slot")!=slot:
         raise RuntimeError("Generated reel slot mismatch")
@@ -116,7 +127,7 @@ def main():
         raise RuntimeError(f"Unconfirmed publication for {slot}. Check Instagram before retrying.")
     prior=duplicate(caption, scheduled_slot)
     if prior:
-        save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink")})
+        save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink"),"instagram_timestamp":prior.get("timestamp")})
         return
     expected=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     video_url=f"https://{OWNER}.github.io/{REPO}/{filename}"
@@ -136,7 +147,7 @@ def main():
     wait_for_slot(cron, lead_seconds=30)
     prior=duplicate(caption, scheduled_slot)
     if prior:
-        save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink")})
+        save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink"),"instagram_timestamp":prior.get("timestamp")})
         return
     if scheduled_slot:
         record_attempt(slot, filename)
@@ -144,6 +155,7 @@ def main():
     # One publication request only. Never retry an ambiguous response blindly.
     if target and (datetime.now(IST)-target[0]).total_seconds() > late_limit:
         raise RuntimeError("Publishing deadline passed; reservation requires review")
+    check_manual_test(manual_test)
     media_id=api("POST",UID+"/media_publish",data={"creation_id":creation})["id"]
     result={"status":"published","slot":slot,"id":media_id,"duration":info["duration"],"topic":meta.get("topic"),"trend_source":meta.get("trend_source"),"published_at":datetime.now(IST).isoformat()}
     save_receipt(receipt,result)
