@@ -1,0 +1,66 @@
+name: HyperFrames complete unposted single test
+on:
+  push:
+    branches: [hyperframes-test-20261228-2245]
+    paths: ['.github/workflows/hyperframes_resume_test.yml']
+concurrency:
+  group: hyperframes-test-20261228-2245
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/hyperframes-test-20261228-2245' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyperframes-real-tamil-reel
+          run-id: 52346972707
+          github-token: ${{ github.token }}
+      - name: Validate before reserving the one-time release
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          pip install requests
+          python -c 'from hyperframes.one_shot_publish import guard; guard()'
+          python -c 'from hyperframes.hyperframes_test_reel import validate; validate("reel_hyperframes_debounce_20261228.mp4")'
+          TAG=reel-hyperframes-test-20261228-2245
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Test already reserved; refusing a second publication"
+            exit 1
+          fi
+          gh release create "$TAG" reel_hyperframes_debounce_20261228.mp4 --target "$GITHUB_SHA" --title "HyperFrames test - 28 Dec 2026" --notes "One-time user-authorized test reel. No scheduled workflow changes."
+      - name: Publish one reel to the existing Instagram account
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: python -u -m hyperframes.one_shot_publish
+      - name: Retain Instagram permalink receipt
+        if: always()
+        run: |
+          receipt=publish_receipts/manual-reel_hyperframes_debounce_20261228.json
+          if test -f "$receipt"; then
+            gh release upload reel-hyperframes-test-20261228-2245 "$receipt"
+            cat "$receipt" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyperframes-instagram-receipt
+          path: publish_receipts/manual-reel_hyperframes_debounce_20261228.json
+          if-no-files-found: ignore
+          retention-days: 30
