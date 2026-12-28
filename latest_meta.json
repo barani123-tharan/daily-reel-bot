@@ -1,12 +1,15 @@
 {
-  "filename": "reel_shallow_copy_vs_deep_1798394705.mp4",
+  "filename": "reel_css_z_index_9999_pot_1798432061.mp4",
   "presenter": {
-    "presenter": "off",
-    "lip_sync": "none"
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
   },
-  "caption": "Spread operator {...obj} unga data-va thiruda pogudha? 😱\n\nJavascript-la spread operator use panna ellam set aagidum nu ninaikaadhinga. Indha 3 vishayam dhaan difference:\n\n✅ Level 1 copy matum dhaan safe.\n❌ Nested objects reference-a dhaan copy aagum.\n🚀 structuredClone dhaan ippo trend-u!\n\nSave this before your next interview or deploy! Indha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nDeep copy panna neenga edhu use pannuvinga? structuredClone or Lodash?",
-  "title": "Spread Operator Interview Trap",
-  "topic": "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?",
-  "bucket": "interview",
-  "day": 11
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": null,
+  "caption": "Z-index: 9999 pottum Popup hide aagudha? 🤯\n\nMany developers struggle with this 'Stacking Context' bug without knowing the root cause! \n\n✅ Parents determine the layer boundary.\n✅ Opacity/Transform creates new contexts.\n✅ Use Portals or 'isolation' for a fix.\n\nSave this for your next CSS debugging session! Indha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nNeenga indha bug-ah face panni irukkingala? 👇\n\n#css #webdevelopment #tamiltech #uidesign #codinglife #frontenddev",
+  "title": "Z-Index 9999 Not Working?",
+  "topic": "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap",
+  "bucket": "bug",
+  "day": 12
 }
