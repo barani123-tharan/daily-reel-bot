@@ -9,6 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 
 IST = timezone(timedelta(hours=5, minutes=30))
+IG_GRAPH_VERSION = "v26.0"
 TARGET_SECONDS = 59.0
 MIN_SECONDS = 58.0
 MAX_SECONDS = 60.0

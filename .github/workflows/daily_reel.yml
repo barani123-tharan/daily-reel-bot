@@ -26,15 +26,17 @@ on:
           - relationship_test
           - extra
 concurrency:
-  group: daily-reel-bot
+  group: daily-reel-${{ (github.event.schedule == '30 18 * * *' || github.event.schedule == '53 18 * * *' || inputs.mode == 'prepare') && 'prep' || (github.event.schedule == '40 2 * * *' || github.event.schedule == '3 3 * * *') && '0830' || (github.event.schedule == '40 6 * * *' || github.event.schedule == '3 7 * * *') && '1230' || (github.event.schedule == '40 10 * * *' || github.event.schedule == '3 11 * * *') && '1630' || (github.event.schedule == '40 14 * * *' || github.event.schedule == '3 15 * * *') && '2030' || 'manual-legacy' }}
   cancel-in-progress: false
 permissions:
   contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
   build-and-post:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,9 +115,7 @@ jobs:
         run: |
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
-          git add -A reel_*.mp4 latest_meta.json history.json
-          git diff --cached --quiet || git commit -m "Auto-generate 59-second Tamil reel"
-          git push
+          python -u daily_batch.py host
       - name: Automatically publish selected slot
         if: steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         env:
@@ -129,6 +129,7 @@ jobs:
             git add publish_receipts/
             if ! git diff --cached --quiet; then
               git commit -m "Record Instagram publication receipt"
+              git pull --rebase origin main
               git push
             fi
           fi

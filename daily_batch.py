@@ -60,7 +60,7 @@ def prepared(slot):
     data = json.loads(path.read_text(encoding="utf-8"))
     label = slot.rsplit("-",1)[-1]
     return (data.get("scheduled_slot") == slot and data.get("content_kind") == ("relationship" if slot == TEST_SLOT else SLOT_DETAILS[label][2])
-            and Path(data["filename"]).is_file())
+            and (Path(data["filename"]).is_file() or bool(data.get("release_tag"))))
 
 def plan():
     result = resolve(os.environ["GITHUB_EVENT_NAME"], os.getenv("EVENT_CRON",""),
@@ -97,7 +97,28 @@ def run(*args):
 def commit(paths, message):
     run("git","add","--",*map(str,paths))
     run("git","commit","-m",message)
+    run("git","pull","--rebase","origin","main")
     run("git","push","origin","HEAD:main")
+
+def host_media(data, tag):
+    import hashlib
+    import re
+    media = Path(data["filename"])
+    if not re.fullmatch(r"reel_[a-z0-9_]+\.mp4", media.name) or str(media) != media.name:
+        raise ValueError("Invalid media filename")
+    if subprocess.run(["gh","release","view",tag],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
+        run("gh","release","create",tag,"--title",tag,"--notes","Temporary Reel media")
+    run("gh","release","upload",tag,str(media))
+    data.update(release_tag=tag, media_sha256=hashlib.sha256(media.read_bytes()).hexdigest())
+    return data
+
+def host_manual():
+    path = Path("latest_meta.json")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    tag = "reel-manual-" + os.environ["GITHUB_RUN_ID"]
+    host_media(data, tag)
+    path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+    commit([path,"history.json"], "Host manual Reel metadata")
 
 def prepare(test=False):
     today = datetime.now(IST).date()
@@ -117,7 +138,7 @@ def prepare(test=False):
         try:
             env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
             # A new process per slot isolates all TTS, render and theme globals.
-            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=16,minute=10,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if test else 4200)
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=16,minute=10,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if test else 2400)
             data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
             if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
                 raise RuntimeError("Generated metadata mismatch")
@@ -135,7 +156,10 @@ def prepare(test=False):
         if test and datetime.now(IST) >= datetime.now(IST).replace(hour=16,minute=10,second=0,microsecond=0):
             raise RuntimeError("Missed one-time test preparation deadline; no publication")
         # Persist this slot independently. Git conflicts stop the batch safely.
-        commit([media,path,"latest_meta.json","history.json"],f"Prepare scheduled Reel {slot}")
+        tag = f"reel-{today.isoformat()}"
+        host_media(data, tag)
+        path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+        commit([path,"latest_meta.json","history.json"],f"Prepare scheduled Reel {slot}")
         print(f"Prepared {slot}: {media}",flush=True)
     if failed:
         raise RuntimeError("Missing renders: " + ", ".join(failed))
@@ -145,6 +169,8 @@ if __name__ == "__main__":
         plan()
     elif sys.argv[1:] == ["prepare"]:
         prepare()
+    elif sys.argv[1:] == ["host"]:
+        host_manual()
     elif sys.argv[1:] == ["test"]:
         prepare(test=True)
     else:

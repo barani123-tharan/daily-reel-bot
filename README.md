@@ -68,3 +68,6 @@ No keys are embedded in source.
 With Python 3.11+, FFmpeg and the project dependencies installed, run
 `python test_growth.py`, `python test_slot_guard.py`, and `python test_daily_batch.py`. The second suite
 mocks Instagram, Git, video validation and time. It never publishes.
+
+### Release retention (operator controlled)
+New scheduled and manual media are Release assets, not Git commits. Keep assets at least 14 days after verified publication; retain all assets with missing receipts, unresolved attempts, or future scheduled metadata. Review `gh release list` and each asset against scheduled metadata and receipts before deleting an individual asset with `gh release delete-asset TAG FILE`. Never delete receipts, history, or tags blindly. No automatic deletion is enabled. Existing Git blobs are not rewritten. Public unauthenticated asset access must be verified before enabling publishing. Independent concurrency lanes avoid cross-slot cancellation; Git conflicts fail closed and require review. Manual scheduled dispatch can overlap a cron lane, so the persisted attempt reservation remains essential.

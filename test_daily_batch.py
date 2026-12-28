@@ -91,7 +91,7 @@ class BatchTests(TestCase):
         self.assertEqual(len(result["scenes"]),7)
         self.assertTrue(all(s["elements"][0]["type"]=="chat_bubble" for s in result["scenes"]))
         with self.assertRaisesRegex(RuntimeError,"No unused"):
-            relationship._fallback("relationship",[valid["topic"]])
+            relationship._fallback("relationship",[x[0] for x in relationship.FALLBACK["relationship"]])
         relationship._fallback("psychology",[])
 
 if __name__ == "__main__":

@@ -9,14 +9,14 @@ import subprocess
 from datetime import datetime
 import requests
 
-from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOT_DETAILS
+from reel_growth import IG_GRAPH_VERSION, IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOT_DETAILS
 from video_engine import validate_video
 from daily_batch import TEST_DATE, TEST_SLOT
 
 TOKEN = os.environ["IG_ACCESS_TOKEN"].strip()
 UID = os.environ["IG_USER_ID"].strip()
 OWNER, REPO = os.environ["GITHUB_REPOSITORY"].split("/")
-HOST = "https://graph.instagram.com/v21.0" if TOKEN.startswith("IG") else "https://graph.facebook.com/v21.0"
+HOST = f"https://graph.instagram.com/{IG_GRAPH_VERSION}" if TOKEN.startswith("IG") else f"https://graph.facebook.com/{IG_GRAPH_VERSION}"
 HEADERS = {"Authorization": "Bearer "+TOKEN}
 
 def api(method, path, **kw):
@@ -100,6 +100,10 @@ def main():
     filename=meta["filename"]
     if not re.fullmatch(r"reel_[a-z0-9_]+\.mp4",filename):
         raise RuntimeError("Unexpected video file")
+    if meta.get("release_tag"):
+        subprocess.run(["gh","release","download",meta["release_tag"],"--pattern",filename,"--clobber"],check=True)
+        if hashlib.sha256(Path(filename).read_bytes()).hexdigest()!=meta["media_sha256"]:
+            raise RuntimeError("Release asset hash mismatch")
     info=validate_video(filename,min_duration=MIN_SECONDS)
     if info["duration"]>MAX_SECONDS or not info["has_audio"] or (info["width"],info["height"])!=(1080,1920):
         raise RuntimeError("Only valid 58–60 second portrait reels are published")
@@ -131,7 +135,13 @@ def main():
         return
     expected=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     video_url=f"https://{OWNER}.github.io/{REPO}/{filename}"
-    video_url=wait_for_pages(video_url,expected)
+    if meta.get("release_tag"):
+        video_url=f"https://github.com/{OWNER}/{REPO}/releases/download/{meta['release_tag']}/{filename}"
+        response=requests.get(video_url,timeout=60)
+        if not response.ok or hashlib.sha256(response.content).hexdigest()!=expected:
+            raise RuntimeError("Public release asset unavailable or hash mismatch")
+    else:
+        video_url=wait_for_pages(video_url,expected)
     creation=api("POST",UID+"/media",data={"media_type":"REELS","video_url":video_url,"caption":caption})["id"]
     for _ in range(30):
         status=api("GET",creation,params={"fields":"status_code"}).get("status_code")

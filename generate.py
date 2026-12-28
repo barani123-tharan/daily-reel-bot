@@ -9,9 +9,12 @@ import struct
 import subprocess
 import time
 import wave
+import glob
+from reel_growth import IG_GRAPH_VERSION
 
 import requests
 import relationship
+import character_factory
 from playwright.sync_api import sync_playwright
 
 from video_engine import validate_video, presenter_mode, add_presenter
@@ -45,10 +48,10 @@ TARGET_MIN_SEC = MIN_SECONDS
 TARGET_MAX_SEC = MAX_SECONDS
 # ============================
 
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 IG_ACCESS_TOKEN = os.environ.get("IG_ACCESS_TOKEN", "").strip()
 IG_USER_ID = os.environ.get("IG_USER_ID", "").strip()
-IG_GRAPH_VERSION = "v26.0"
+
 STATE_FILE = "history.json"
 WORKING_TTS_CONFIG = {"mode": None}
 DISABLED_TTS_MODELS = set()
@@ -105,7 +108,7 @@ VIRAL_TOPICS = [
     ("security", "SQL Injection — oru chinna quote `'` login-ah epdi bypass pannum?", "HACKER TRAP"),
     ("security", "CORS error hacker-ah block pannaadha? Browser security myth busted", "MYTH BUSTED"),
     ("security", "innerHTML use panna un site-la hacker script oodum! XSS danger", "SECURITY ALERT"),
-    ("security", "401 vs 403 error — neraiya freshers render panra auth mistake", "API CONFUSION"),
+    ("security", "401 vs 403 error — neraiya freshers panra auth mistake", "API CONFUSION"),
     ("security", "Rate limiting illaana oru bot un server bill-ah epdi blast pannum?", "SYSTEM ALERT"),
 
     # REAL-WORLD INDIAN APP SECRETS
@@ -118,7 +121,7 @@ VIRAL_TOPICS = [
     ("realworld", "Instagram feed scroll panna panna instant-ah load aagura secret — Caching & Cursor Pagination", "BEHIND THE APP"),
     ("realworld", "E-commerce cart item refresh pannaalum pogaama irukka reason — Storage & DB sync", "HOW APPS WORK"),
     ("realworld", "Server 10,000 users-la hang aagudhaa? Load Balancer simple trick", "SYSTEM DESIGN"),
-    ("realworld", "Database query 5 seconds edukudhaa? Oru Index podaa 50ms-la mudiyum!", "SPEED SECRET"),
+    ("realworld", "Database query 5 seconds edukudhaa? Correct index query speed-a improve pannalaam!", "SPEED SECRET"),
 
     # INTERVIEW SHOCKERS
     ("interview", "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!", "INTERVIEW TRAP"),
@@ -689,6 +692,11 @@ def synth_single_narration(full_text, out_wav):
 
 
 def lock_audio_tempo(in_wav, out_wav):
+    # Minor drift is corrected locally; preserve the original speech when already in range.
+    original = get_duration(in_wav)
+    if 58.0 <= original <= 59.0:
+        subprocess.run(["ffmpeg","-v","error","-y","-i",in_wav,"-af","apad=whole_dur=59","-t","59","-ac","2","-ar","44100",out_wav],check=True)
+        return out_wav, get_duration(out_wav)
     return fit_narration(in_wav, out_wav)
 
 
@@ -1294,7 +1302,62 @@ def build_subtitle_html(text, hi_set):
     </body></html>"""
 
 
+def render_story_assets(scenes, timings):
+    assets = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH") or None, args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width":1080,"height":1920})
+        for i, scene in enumerate(scenes):
+            states = []
+            for phase in range(3):
+                path = f"mg_scene_{i}_state_{phase}.png"
+                page.set_content(relationship.story_svg(scene,i,phase))
+                page.screenshot(path=path)
+                states.append(path)
+            assets.append(dict(states=states,elements=[],subs=[],text=scene["sub_text"],palette_id=scene.get("palette_id","plum")))
+        browser.close()
+    return assets
+
+
+def render_story_clip(idx, asset, start_t, dur, audio):
+    # ASS karaoke highlights one word at a time; no per-word full-frame PNGs.
+    words = asset["text"].split()
+    groups = [words[k:k+4] for k in range(0,len(words),4)]
+    def stamp(t):
+        cs=round(t*100); return f"{cs//360000}:{cs//6000%60:02}:{cs//100%60:02}.{cs%100:02}"
+    ass = f"mg_scene_{idx}_caption.ass"
+    header = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,DejaVu Sans,64,&H00D6F26E,&H00A79E9E,&H0012080A,&H00000000,-1,0,0,0,100,100,0,0,1,2,0,8,75,75,245,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    highlight = character_factory.PALETTES[asset.get("palette_id","plum")][2].lstrip("#")
+    bgr = highlight[4:6]+highlight[2:4]+highlight[:2]
+    header = header.replace("D6F26E", bgr)
+    events=[]; cursor=0; unit=dur/max(1,len(words))
+    for group in groups:
+        for j in range(len(group)):
+            text=" ".join(((r"{\c&H"+bgr+"&}") if k==j else r"{\c&HA79E9E&}")+w.replace("{","").replace("}","").replace(chr(92),"") for k,w in enumerate(group))
+            events.append(f"Dialogue: 0,{stamp(cursor)},{stamp(cursor+unit)},Default,,0,0,0,,{text}")
+            cursor+=unit
+    with open(ass,"w",encoding="utf-8") as f: f.write(header+"\n".join(events))
+    out=f"mg_clip_{idx}.mp4"; cmd=["ffmpeg","-v","error","-y","-filter_complex_threads","2"]
+    for path in asset["states"]: cmd += ["-loop","1","-framerate","30","-i",path]
+    cmd += ["-ss",str(start_t),"-i",audio]
+    a=dur/3; fade=.25
+    filt=f"[0:v]format=yuv420p[a];[1:v]format=yuv420p[b];[2:v]format=yuv420p[c];[a][b]xfade=duration={fade}:offset={a}[ab];[ab][c]xfade=duration={fade}:offset={2*a}[abc];[abc]ass={ass},format=yuv420p[v]"
+    cmd += ["-filter_complex",filt,"-map","[v]","-map","3:a","-t",str(dur),"-c:v","libx264","-threads","4","-preset",os.getenv("REEL_PREVIEW_PRESET","veryfast"),"-crf","20","-r","30","-c:a","aac","-ar","44100","-ac","2",out]
+    subprocess.run(cmd,check=True); return out
+
+
 def render_all_assets(scenes, timings):
+    if CONTENT_KIND != "tech":
+        return render_story_assets(scenes, timings)
     print(f"Rendering motion-graphics layers ({ACTIVE_THEME}) for {len(scenes)} scenes...")
     rendered = []
     with sync_playwright() as p:
@@ -1391,6 +1454,8 @@ def generate_motion_sfx(total_dur, whoosh_times, pop_times, sr=44100):
 # ================= SCENE RENDERING & FINAL ASSEMBLY =================
 
 def render_scene_clip(idx, asset, start_t, dur, full_audio_wav):
+    if "states" in asset:
+        return render_story_clip(idx, asset, start_t, dur, full_audio_wav)
     out_clip = f"mg_clip_{idx}.mp4"
     cmd = ["ffmpeg", "-y", "-loop", "1", "-framerate", "30", "-t", f"{dur:.3f}", "-i", asset["base"]]
 
@@ -1499,14 +1564,15 @@ def assemble_final_reel(clips, timings, rendered, output_path):
         "-map", "[vout]",
         "-map", "[aout]",
         "-c:v", "libx264",
-        "-preset", "medium",
+        "-preset", "veryfast",
+        "-threads", "4",
         "-crf", "20",
         "-pix_fmt", "yuv420p",
         "-r", "30",
         "-c:a", "aac",
         "-b:a", "128k",
         "-ar", "44100",
-        "-t", "59",
+        "-t", f"{total_dur:.6f}",
         "-movflags", "+faststart",
         output_path,
     ])
@@ -1524,7 +1590,7 @@ def check_final_mp4(path):
     return info
 
 
-def main():
+def _main():
     global ACTIVE_THEME
 
     mode = presenter_mode() if CONTENT_KIND == "tech" else "off"
@@ -1569,6 +1635,7 @@ def main():
                 analytics_context + f" Previous narration lasted {raw_dur:.1f}s. Target about {suggested} spoken words for this voice to land at 58–60 seconds.", [], prior)
     print(f"Voice engine: {tts_used} | Final audio duration: {total_dur:.2f}s")
 
+    signature = character_factory.plan(data, state.get("visual_signatures", [])) if CONTENT_KIND != "tech" else None
     timings = align_scenes_to_audio(scenes, total_dur, voice_wav)
     rendered = render_all_assets(scenes, timings)
 
@@ -1595,6 +1662,8 @@ def main():
     completed.append(f"[{bucket}] {data['title']}")
 
     save_state({
+        **state,
+        "visual_signatures": (state.get("visual_signatures", []) + [signature])[-60:],
         "day": state.get("day", 1) + 1,
         "completed": completed[-60:],
         "completed_topics": used_topics[-60:],
@@ -1605,6 +1674,7 @@ def main():
 
     meta = {
         "filename": filename,
+        "visual_signature": signature,
         "presenter": presenter,
         "duration_seconds": final_info["duration"],
         "trend_source": trend,
@@ -1622,6 +1692,14 @@ def main():
 
     print("Saved Viral Standalone Reel:", filename)
 
+
+def main():
+    try:
+        _main()
+    finally:
+        for pattern in ("mg_scene_*.png", "mg_scene_*.ass", "mg_clip_*.mp4", "mg_raw.mp4", "mg_sfx.wav", "mg_concat.txt", "full_narration*.wav", "full_narration*.mp3"):
+            for path in glob.glob(pattern):
+                os.unlink(path)
 
 if __name__ == "__main__":
     main()

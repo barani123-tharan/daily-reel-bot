@@ -33,8 +33,11 @@ jobs:
           dirname "$binary" >> "$GITHUB_PATH"
       - name: Offline duration and schedule assertions
         run: |
-          python -m py_compile generate.py publish.py reel_growth.py video_engine.py render_presenter.py
+          python -m py_compile generate.py publish.py reel_growth.py video_engine.py render_presenter.py daily_batch.py relationship.py plan_slot.py
+          python test_daily_batch.py
           python test_growth.py
+          python test_presenter.py
+          python test_slot_guard.py
       - name: Render full 59-second Tamil 3D reel (no Instagram publication)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

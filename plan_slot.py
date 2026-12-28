@@ -1,3 +1,4 @@
+# Legacy am/pm planner retained for historical tests; daily_batch.py plan is the active entry point.
 """Resolve one job before any rendering. All slot IDs use India local time."""
 from datetime import datetime
 import json
