@@ -11,6 +11,7 @@ import time
 import wave
 
 import requests
+import relationship
 from playwright.sync_api import sync_playwright
 
 from video_engine import validate_video, presenter_mode, add_presenter
@@ -20,6 +21,7 @@ from reel_growth import fit_narration, live_signals, choose_topic, target_for, M
 WATERMARK_HANDLE = "@WORDSOF.BARANI"
 
 # "auto" rotates colors per topic bucket | or force "burgundy" / "midnight" / "emerald"
+CONTENT_KIND = os.getenv("REEL_CONTENT", "tech")
 THEME_SETTING = os.environ.get("REEL_THEME", "auto").strip().lower()
 
 # Single-call TTS = only 1 API request per Reel (avoids free-tier 429 mid-video voice switching!)
@@ -34,6 +36,9 @@ NARRATOR_STYLE = (
     "Energetic, curious, punchy hook in the first sentence, warm friendly tone like revealing "
     "a cool secret to a college friend, slight pauses between points, never newsreader or robotic."
 )
+
+if CONTENT_KIND != "tech":
+    NARRATOR_STYLE = ("Native Tamil Nadu narrator telling an affectionate, relatable everyday story in natural spoken Tamil. Warm, conversational, clear and sincere, never robotic or exaggerated.")
 
 EDGE_FALLBACK_VOICE = "ta-IN-ValluvarNeural"
 TARGET_MIN_SEC = MIN_SECONDS
@@ -50,6 +55,12 @@ DISABLED_TTS_MODELS = set()
 ACTIVE_THEME = "burgundy"
 
 THEMES = {
+    "violet": {
+        "bg": "radial-gradient(circle at 72% 22%, #633c84 0%, #2d1948 42%, #130b28 100%)",
+        "arc": "rgba(218, 175, 255, 0.10)", "accent": "#edb6df",
+        "accent_soft": "rgba(237,182,223,0.16)", "accent_border": "rgba(237,182,223,0.48)",
+        "sub_bg": "rgba(25,10,41,0.9)",
+    },
     "burgundy": {
         "bg": "radial-gradient(circle at 72% 24%, #6a1d37 0%, #3d0e20 42%, #19050d 100%)",
         "arc": "rgba(255, 198, 210, 0.08)",
@@ -435,6 +446,9 @@ def call_gemini_json(prompt, text_models):
 
 
 def generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context="", trends=None, prior_topics=None):
+    if CONTENT_KIND != "tech":
+        # Do not use tech trend feeds or technical analytics for social stories.
+        return relationship.script(CONTENT_KIND, topic, call_gemini_json, text_models, prior_topics or [], analytics_context)
     prompt = f"""
 You are a top Tamil Tech Instagram Reels strategist helping a coding page break past 100-200 views and attract NEW followers.
 Create a punchy standalone 59-second Tamil tech reel for ages 15–45: accessible to students, nontechnical viewers and working developers.
@@ -1093,7 +1107,9 @@ def render_element_html(el, idx):
     etype = (el.get("type") or "badge_pill").strip().lower()
     inner = ""
 
-    if etype == "url_bar":
+    if etype == "chat_bubble":
+        inner = relationship.chat_html(el)
+    elif etype == "url_bar":
         raw_url = str(el.get("text") or "example.com/api")
         danger = str(el.get("danger_part") or "").strip()
         if danger and danger in raw_url:
@@ -1171,7 +1187,7 @@ def render_element_html(el, idx):
 
 
 def build_scene_html(scene, active_mode="base"):
-    css = build_css(ACTIVE_THEME)
+    css = build_css(ACTIVE_THEME) + relationship.CHAT_CSS
     kind = (scene.get("kind") or "point").lower()
     step = int(scene.get("step") or 0)
     kicker = str(scene.get("kicker") or "").strip()
@@ -1511,20 +1527,20 @@ def check_final_mp4(path):
 def main():
     global ACTIVE_THEME
 
-    mode = presenter_mode()
+    mode = presenter_mode() if CONTENT_KIND == "tech" else "off"
     state = load_state()
-    bucket, topic, badge_hint = pick_viral_topic(state)
+    bucket, topic, badge_hint = pick_viral_topic(state) if CONTENT_KIND == "tech" else relationship.pick_topic(CONTENT_KIND, state)
     ACTIVE_THEME = (
         THEME_SETTING
         if THEME_SETTING in THEMES
-        else BUCKET_THEME.get(bucket, "burgundy")
+        else BUCKET_THEME.get(bucket, "burgundy" if CONTENT_KIND == "tech" else "violet")
     )
 
     print(f"Building Viral Standalone Reel [{bucket} | theme={ACTIVE_THEME} | voice={NARRATOR_VOICE}]: {topic}")
-    analytics_context, state = fetch_recent_reels_analytics(state)
+    analytics_context, state = fetch_recent_reels_analytics(state) if CONTENT_KIND == "tech" else ("", state)
     text_models = discover_gemini_models()
 
-    trends = live_signals(state.get("used_trend_urls", []))
+    trends = live_signals(state.get("used_trend_urls", [])) if CONTENT_KIND == "tech" else []
     prior = state.get("completed_topics", [])
     data = generate_motion_script(bucket, topic, badge_hint, text_models, analytics_context, trends, prior)
     chosen, trend = choose_topic(data, topic, trends, prior)
@@ -1587,7 +1603,8 @@ def main():
         "presenter": presenter,
         "duration_seconds": final_info["duration"],
         "trend_source": trend,
-        "scheduled_slot": (target_for(os.getenv("REEL_CRON", "")) or (None,None))[1],
+        "scheduled_slot": os.getenv("REEL_SLOT") or (target_for(os.getenv("REEL_CRON", "")) or (None,None))[1],
+        "content_kind": CONTENT_KIND,
         "caption": data["caption"],
         "title": data["title"],
         "topic": topic,
