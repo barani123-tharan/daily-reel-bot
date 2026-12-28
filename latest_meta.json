@@ -1,17 +1,44 @@
 {
-  "filename": "reel_discussing_a_misunde_1798451898.mp4",
+  "filename": "reel_how_to_handle_a_late_1798469345.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "phone_split",
+      "bedroom",
+      "office",
+      "phone_split",
+      "cafe",
+      "phone_split",
+      "balcony"
+    ],
+    "palette_id": "slate",
+    "character_hashes": [
+      "f8bc137a3b9e2ce09d8fafa4",
+      "5ba913f2a31ea7890edd2f47"
+    ],
+    "layout_pattern": [
+      "phone_split:half_body:dashed",
+      "bedroom:wide:sticky",
+      "office:full_body:dashed",
+      "phone_split:close_up:sticky",
+      "cafe:half_body:split_chat",
+      "phone_split:close_up:split_chat",
+      "balcony:wide:solid"
+    ]
+  },
   "presenter": {
     "presenter": "off",
     "lip_sync": "none"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-28-relationship-test",
+  "scheduled_slot": null,
   "content_kind": "relationship",
   "script_source": "gemini",
-  "caption": "Puridhal illaadha idathil dhaan sandai varum. Adhai eppadi porumaiya pesalaam? Misunderstandings are common, but how we handle them matters. Let's communicate better. #RelationshipAdvice #CommunicationSkills #TamilRelationships #HealthyConflict #MindfulTalking #PeacefulLiving",
-  "title": "Calm Communication",
-  "topic": "Discussing a misunderstanding calmly",
+  "caption": "Partner kitta irundhu reply vara late aagudhaa? Pala assumptions panni kova padama, idhai try panni paarunga. Healthier communication is the key. #TamilRelationships #CommunicationTips #LateReply #HealthyBonding #TamilCouple #MentalPeace",
+  "title": "Late Reply Anxiety? Handle it Calmly.",
+  "topic": "How to handle a late reply without assumptions",
   "bucket": "relationship",
-  "day": 13
+  "day": 14,
+  "release_tag": "reel-manual-52318650282",
+  "media_sha256": "3912dd45fd0cafca479207021777f978e39f0d04c9689942a87049c7ebf79438"
 }

@@ -1,5 +1,5 @@
 {
-  "day": 14,
+  "day": 15,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -14,14 +14,16 @@
     "[security] 401 vs 403 API Confusion",
     "[interview] Spread Operator Interview Trap",
     "[bug] Z-Index 9999 Not Working?",
-    "[relationship] Calm Communication"
+    "[relationship] Calm Communication",
+    "[relationship] Late Reply Anxiety? Handle it Calmly."
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
     "401 vs 403 error — neraiya freshers render panra auth mistake",
     "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?",
     "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap",
-    "Discussing a misunderstanding calmly"
+    "Discussing a misunderstanding calmly",
+    "How to handle a late reply without assumptions"
   ],
   "last_bucket": "relationship",
   "analytics_log": [
@@ -186,5 +188,32 @@
       "avg_views": 0
     }
   ],
-  "used_trend_urls": []
+  "used_trend_urls": [],
+  "visual_signatures": [
+    {
+      "setting_ids": [
+        "phone_split",
+        "bedroom",
+        "office",
+        "phone_split",
+        "cafe",
+        "phone_split",
+        "balcony"
+      ],
+      "palette_id": "slate",
+      "character_hashes": [
+        "f8bc137a3b9e2ce09d8fafa4",
+        "5ba913f2a31ea7890edd2f47"
+      ],
+      "layout_pattern": [
+        "phone_split:half_body:dashed",
+        "bedroom:wide:sticky",
+        "office:full_body:dashed",
+        "phone_split:close_up:sticky",
+        "cafe:half_body:split_chat",
+        "phone_split:close_up:split_chat",
+        "balcony:wide:solid"
+      ]
+    }
+  ]
 }
