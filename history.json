@@ -1,5 +1,5 @@
 {
-  "day": 13,
+  "day": 14,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -13,15 +13,17 @@
     "[realworld] IRCTC SEAT LOCKING SECRET",
     "[security] 401 vs 403 API Confusion",
     "[interview] Spread Operator Interview Trap",
-    "[bug] Z-Index 9999 Not Working?"
+    "[bug] Z-Index 9999 Not Working?",
+    "[relationship] Calm Communication"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
     "401 vs 403 error — neraiya freshers render panra auth mistake",
     "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?",
-    "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap"
+    "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap",
+    "Discussing a misunderstanding calmly"
   ],
-  "last_bucket": "bug",
+  "last_bucket": "relationship",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
