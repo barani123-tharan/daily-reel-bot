@@ -89,6 +89,14 @@ class SlotTests(TestCase):
         plan_slot.plan()
         self.assertIn("reuse=false", Path("output").read_text())
 
+    def test_four_independent_duplicate_windows(self):
+        media = {"caption":"Earlier Reel", "media_product_type":"REELS",
+                 "timestamp":"2026-12-29T07:00:05+00:00", "id":"existing"}
+        with patch("publish.api", return_value={"data":[media]}):
+            for label in ("0830","1630","2030"):
+                self.assertIsNone(self.pub.duplicate("New Reel",f"2026-12-29-{label}"))
+            self.assertEqual(self.pub.duplicate("New Reel","2026-12-29-1230"),media)
+
     def test_same_slot_different_caption(self):
         media = {"caption": "Another caption", "media_product_type": "REELS",
                  "timestamp": "2026-12-28T03:00:05+0000", "id": "existing"}
