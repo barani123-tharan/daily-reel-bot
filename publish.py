@@ -105,7 +105,7 @@ def main():
     slot = scheduled_slot or "manual-"+filename.removesuffix(".mp4")
     if scheduled_slot and meta.get("scheduled_slot")!=slot:
         raise RuntimeError("Generated reel slot mismatch")
-    late_limit = 59 if scheduled_slot == "2026-12-28-1515" else 900
+    late_limit = 59 if scheduled_slot == "2026-12-28-1527" else 900
     if target and (datetime.now(IST)-target[0]).total_seconds()>late_limit:
         raise RuntimeError("Missed publishing window; publication skipped")
     receipt=Path("publish_receipts")/(slot+".json")

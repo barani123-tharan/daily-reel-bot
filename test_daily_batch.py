@@ -31,8 +31,8 @@ class BatchTests(TestCase):
 
     def test_one_off_example(self):
         d = datetime(2026,12,28,15,10,tzinfo=IST)
-        self.assertEqual(resolve("schedule","40 9 28 12 *","",d),("example","40 9 28 12 *","2026-12-28-1515"))
-        self.assertIsNone(resolve("schedule","40 9 28 12 *","",d.replace(day=29)))
+        self.assertEqual(resolve("schedule","45 9 28 12 *","",d),("example","45 9 28 12 *","2026-12-28-1527"))
+        self.assertIsNone(resolve("schedule","45 9 28 12 *","",d.replace(day=29)))
         self.assertIsNone(resolve("schedule","40 14 * * *","",d.replace(hour=20,minute=10)))
         self.assertIsNone(resolve("schedule","40 10 * * *","",d.replace(hour=16,minute=10)))
 

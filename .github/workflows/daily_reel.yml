@@ -1,8 +1,8 @@
 name: Daily Auto Instagram Reel
 on:
   schedule:
-    - cron: '39 9 28 12 *' # Dec 28 only: 15:09 prep -> 15:15 publish
-    - cron: '40 9 28 12 *' # Dec 28 only: 15:10 backup
+    - cron: '44 9 28 12 *' # Dec 28 only: 15:14 prep -> 15:27 publish
+    - cron: '45 9 28 12 *' # Dec 28 only: 15:15 backup
     - cron: '30 18 * * *'  # 00:00 IST: prepare all four
     - cron: '53 18 * * *'  # 00:23 IST: recover missing renders
     - cron: '40 2 * * *'   # 08:10 IST -> 08:30
@@ -73,7 +73,8 @@ jobs:
       - name: Install lightweight example renderer
         if: steps.slot.outputs.action == 'example'
         run: |
-          sudo apt-get install -y fonts-noto-core fonts-lohit-taml
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml
           pip install -r requirements.txt
           playwright install chromium
       - name: Install publishing dependencies
