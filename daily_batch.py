@@ -12,7 +12,7 @@ from video_engine import validate_video
 CUTOVER = date(2026, 12, 29)
 BATCH_CRONS = {"30 18 * * *", "53 18 * * *"}
 EXAMPLE_DATE = date(2026, 12, 28)
-EXAMPLE_CRONS = {EXAMPLE_CRON, "39 9 28 12 *"}
+EXAMPLE_CRONS = {EXAMPLE_CRON, "44 9 28 12 *"}
 LEGACY_CRONS = {"0 1 * * *", "23 1 * * *", "0 11 * * *", "23 11 * * *"}
 PUBLISH_CRONS = {k: v for k, v in SCHEDULES.items() if v[2] in SLOTS}
 
@@ -21,8 +21,8 @@ def resolve(event, cron, mode, now):
     now = now.astimezone(IST)
     # Explicit user-requested one-off preview of the new format, 28 Dec only.
     if (event == "schedule" and cron in EXAMPLE_CRONS) or (event == "workflow_dispatch" and mode == "example"):
-        if now.date() == EXAMPLE_DATE and now.hour == 15 and now.minute < 12:
-            return "example", EXAMPLE_CRON, f"{EXAMPLE_DATE.isoformat()}-1515"
+        if now.date() == EXAMPLE_DATE and now.hour == 15 and now.minute < 24:
+            return "example", EXAMPLE_CRON, f"{EXAMPLE_DATE.isoformat()}-1527"
         return None
     if event == "workflow_dispatch" and mode == "extra":
         return "extra", "", None
@@ -76,7 +76,7 @@ def plan():
     if action == "publish" and not prepared(slot):
         raise RuntimeError(f"Missing validated midnight render for {slot}; no publication")
     if action == "example":
-        slot = f"{EXAMPLE_DATE.isoformat()}-1515"
+        slot = f"{EXAMPLE_DATE.isoformat()}-1527"
         if prepared(slot) or attempt(slot).exists() or receipt(slot).exists():
             print("Example already covered; skip.")
             return
@@ -104,12 +104,12 @@ def commit(paths, message):
 def prepare(example=False):
     today = datetime.now(IST).date()
     if example:
-        if today != EXAMPLE_DATE or datetime.now(IST).hour != 15 or datetime.now(IST).minute >= 12:
+        if today != EXAMPLE_DATE or datetime.now(IST).hour != 15 or datetime.now(IST).minute >= 24:
             raise RuntimeError("Example preparation outside one-time window")
     elif today < CUTOVER or datetime.now(IST).hour >= 6:
         raise RuntimeError("Preparation outside the midnight batch window")
     failed = []
-    for label, (hour, minute, kind) in ({"1515": SLOT_DETAILS["1515"]} if example else SLOTS).items():
+    for label, (hour, minute, kind) in ({"1527": SLOT_DETAILS["1527"]} if example else SLOTS).items():
         slot = f"{today.isoformat()}-{label}"
         if datetime.now(IST).date() != today:
             raise RuntimeError("Batch crossed midnight; stop")
@@ -119,7 +119,7 @@ def prepare(example=False):
         try:
             env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
             # A new process per slot isolates all TTS, render and theme globals.
-            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=15,minute=12,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if example else 4200)
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=15,minute=24,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if example else 4200)
             data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
             if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
                 raise RuntimeError("Generated metadata mismatch")
@@ -134,8 +134,8 @@ def prepare(example=False):
             print(f"Failed {slot}: {type(e).__name__}: {e}",flush=True)
             failed.append(slot)
             continue
-        if example and datetime.now(IST).minute >= 12:
-            raise RuntimeError("Missed 15:12 example preparation deadline; no publication")
+        if example and datetime.now(IST).minute >= 24:
+            raise RuntimeError("Missed 15:24 example preparation deadline; no publication")
         # Persist this slot independently. Git conflicts stop the batch safely.
         commit([media,path,"latest_meta.json","history.json"],f"Prepare scheduled Reel {slot}")
         print(f"Prepared {slot}: {media}",flush=True)
