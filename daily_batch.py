@@ -1,0 +1,134 @@
+"""Daily midnight generation and independent, fail-closed publication slots."""
+from datetime import datetime, date
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from reel_growth import IST, SLOTS, SCHEDULES, target_for
+from video_engine import validate_video
+
+CUTOVER = date(2026, 12, 29)
+BATCH_CRONS = {"30 18 * * *", "53 18 * * *"}
+LEGACY_CRONS = {"0 1 * * *", "23 1 * * *", "0 11 * * *", "23 11 * * *"}
+PUBLISH_CRONS = {k: v for k, v in SCHEDULES.items() if v[2] in SLOTS}
+
+def resolve(event, cron, mode, now):
+    """Only prepare today's videos; never publish outside the selected window."""
+    now = now.astimezone(IST)
+    if event == "workflow_dispatch" and mode == "extra":
+        return "extra", "", None
+    if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
+        return ("prepare", "", None) if now.date() >= CUTOVER and now.hour < 6 else None
+    if event == "workflow_dispatch" and mode == "scheduled":
+        candidates = LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS
+    elif event == "schedule" and cron in SCHEDULES:
+        candidates = [cron]
+    else:
+        raise ValueError("Unknown workflow event, mode or cron")
+    for candidate in candidates:
+        target, slot = target_for(candidate, now)
+        legacy = candidate in LEGACY_CRONS
+        if legacy != (now.date() < CUTOVER):
+            continue
+        if -900 <= (target-now).total_seconds() <= (7200 if legacy else 1800):
+            return ("legacy" if legacy else "publish", candidate, slot)
+    return None
+
+def receipt(slot):
+    return Path("publish_receipts") / (slot + ".json")
+
+def attempt(slot):
+    return Path("publish_attempts") / (slot + ".json")
+
+def metadata(slot):
+    return Path("scheduled") / (slot + ".json")
+
+def prepared(slot):
+    path = metadata(slot)
+    if not path.exists():
+        return False
+    data = json.loads(path.read_text(encoding="utf-8"))
+    label = slot.rsplit("-",1)[-1]
+    return (data.get("scheduled_slot") == slot and data.get("content_kind") == SLOTS[label][2]
+            and Path(data["filename"]).is_file())
+
+def plan():
+    result = resolve(os.environ["GITHUB_EVENT_NAME"], os.getenv("EVENT_CRON",""),
+                     os.getenv("DISPATCH_MODE",""), datetime.now(IST))
+    if result is None:
+        print("Stale or out-of-window trigger; skip.")
+        return
+    action, cron, slot = result
+    if slot and receipt(slot).exists():
+        print(f"Already published: {slot}")
+        return
+    if slot and attempt(slot).exists():
+        raise RuntimeError(f"Unconfirmed publication for {slot}; verify Instagram before retry.")
+    if action == "publish" and not prepared(slot):
+        raise RuntimeError(f"Missing validated midnight render for {slot}; no publication")
+    if action == "prepare":
+        today = datetime.now(IST).date().isoformat()
+        if all(prepared(f"{today}-{label}") or receipt(f"{today}-{label}").exists()
+               for label in SLOTS):
+            print("All four slots already prepared/published.")
+            return
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print(f"action={action}", file=out)
+    with open(os.environ["GITHUB_ENV"], "a") as env:
+        print(f"REEL_CRON={cron}", file=env)
+        if action == "publish":
+            print(f"REEL_META_PATH={metadata(slot)}", file=env)
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+def commit(paths, message):
+    run("git","add","--",*map(str,paths))
+    run("git","commit","-m",message)
+    run("git","push","origin","HEAD:main")
+
+def prepare():
+    today = datetime.now(IST).date()
+    if today < CUTOVER or datetime.now(IST).hour >= 6:
+        raise RuntimeError("Preparation outside the midnight batch window")
+    failed = []
+    for label, (hour, minute, kind) in SLOTS.items():
+        slot = f"{today.isoformat()}-{label}"
+        if datetime.now(IST).date() != today:
+            raise RuntimeError("Batch crossed midnight; stop")
+        if receipt(slot).exists() or attempt(slot).exists() or prepared(slot):
+            print(f"Already prepared or reserved: {slot}")
+            continue
+        try:
+            env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
+            # A new process per slot isolates all TTS, render and theme globals.
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=4200)
+            data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
+            if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
+                raise RuntimeError("Generated metadata mismatch")
+            media = Path(data["filename"])
+            info = validate_video(media,min_duration=58)
+            if info["duration"] > 60 or not info["has_audio"] or (info["width"], info["height"]) != (1080,1920):
+                raise RuntimeError("Invalid video dimensions/duration/audio")
+            path = metadata(slot)
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
+        except Exception as e:
+            print(f"Failed {slot}: {type(e).__name__}: {e}",flush=True)
+            failed.append(slot)
+            continue
+        # Persist this slot independently. Git conflicts stop the batch safely.
+        commit([media,path,"latest_meta.json","history.json"],f"Prepare scheduled Reel {slot}")
+        print(f"Prepared {slot}: {media}",flush=True)
+    if failed:
+        raise RuntimeError("Missing renders: " + ", ".join(failed))
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["plan"]:
+        plan()
+    elif sys.argv[1:] == ["prepare"]:
+        prepare()
+    else:
+        raise SystemExit("Use plan or prepare")

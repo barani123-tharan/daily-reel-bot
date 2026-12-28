@@ -9,7 +9,7 @@ import subprocess
 from datetime import datetime
 import requests
 
-from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS
+from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOTS
 from video_engine import validate_video
 
 TOKEN = os.environ["IG_ACCESS_TOKEN"].strip()
@@ -43,9 +43,16 @@ def duplicate(caption, slot=None):
             return item
         if slot and item.get("media_product_type") == "REELS":
             stamp = datetime.fromisoformat(item["timestamp"].replace("Z", "+00:00")).astimezone(IST)
-            label = "am" if stamp.hour < 12 else "pm"
-            if slot == f"{stamp.date()}-{label}" and stamp.hour >= (6 if label == "am" else 16):
-                return item
+            label = slot.rsplit("-", 1)[-1]
+            if label in SLOTS:
+                hour, minute, _ = SLOTS[label]
+                target = stamp.replace(hour=hour, minute=minute, second=0, microsecond=0)
+                if slot == f"{stamp.date()}-{label}" and -120 <= (stamp-target).total_seconds() <= 900:
+                    return item
+            else:
+                old_label = "am" if stamp.hour < 12 else "pm"
+                if slot == f"{stamp.date()}-{old_label}" and stamp.hour >= (6 if old_label == "am" else 16):
+                    return item
     return None
 
 
@@ -82,7 +89,7 @@ def wait_for_pages(url, expected):
     raise RuntimeError("Exact MP4 not hosted; publication skipped")
 
 def main():
-    meta=json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
+    meta=json.loads(Path(os.getenv("REEL_META_PATH","latest_meta.json")).read_text(encoding="utf-8"))
     filename=meta["filename"]
     if not re.fullmatch(r"reel_[a-z0-9_]+\.mp4",filename):
         raise RuntimeError("Unexpected video file")
@@ -104,6 +111,8 @@ def main():
     if receipt.exists():
         print("Slot already recorded; skipping duplicate publication")
         return
+    if scheduled_slot and Path(f"publish_attempts/{slot}.json").exists():
+        raise RuntimeError(f"Unconfirmed publication for {slot}. Check Instagram before retrying.")
     prior=duplicate(caption, scheduled_slot)
     if prior:
         save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink")})
@@ -132,6 +141,8 @@ def main():
         record_attempt(slot, filename)
         wait_for_slot(cron)
     # One publication request only. Never retry an ambiguous response blindly.
+    if target and (datetime.now(IST)-target[0]).total_seconds() > 900:
+        raise RuntimeError("Publishing deadline passed; reservation requires review")
     media_id=api("POST",UID+"/media_publish",data={"creation_id":creation})["id"]
     result={"status":"published","slot":slot,"id":media_id,"duration":info["duration"],"topic":meta.get("topic"),"trend_source":meta.get("trend_source"),"published_at":datetime.now(IST).isoformat()}
     save_receipt(receipt,result)

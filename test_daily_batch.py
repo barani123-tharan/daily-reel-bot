@@ -1,0 +1,66 @@
+"""Offline only; never call Instagram, Gemini or GitHub."""
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
+from unittest.mock import patch
+
+from reel_growth import IST, SLOTS, target_for
+from daily_batch import resolve, PUBLISH_CRONS, prepared, plan
+
+class BatchTests(TestCase):
+    def test_all_ist_times(self):
+        for cron, (h,m,label) in PUBLISH_CRONS.items():
+            minute, hour, *_ = cron.split()
+            start = (int(hour)*60 + int(minute) + 330)%1440
+            now = datetime(2026,12,29,start//60,start%60,tzinfo=IST)
+            self.assertEqual(resolve("schedule",cron,"",now), ("publish",cron,f"2026-12-29-{label}"))
+            self.assertEqual(target_for(cron,now)[0],now.replace(hour=h,minute=m))
+        self.assertEqual(len({v[2] for v in PUBLISH_CRONS.values()}),4)
+
+    def test_batch_and_cutover(self):
+        midnight = datetime(2026,12,29,0,0,tzinfo=IST)
+        self.assertEqual(resolve("schedule","30 18 * * *","",midnight),("prepare","",None))
+        self.assertIsNone(resolve("schedule","30 18 * * *","",midnight.replace(hour=6)))
+        self.assertEqual(resolve("schedule","0 11 * * *","",midnight.replace(day=28,hour=16,minute=30))[0],"legacy")
+        self.assertIsNone(resolve("schedule","0 11 * * *","",midnight.replace(hour=16,minute=30)))
+        self.assertIsNone(resolve("schedule","40 2 * * *","",midnight.replace(hour=9)))
+        self.assertEqual(resolve("workflow_dispatch","","scheduled",midnight.replace(hour=12,minute=10))[2],"2026-12-29-1230")
+
+    def test_ready_slot_isolated(self):
+        old = Path.cwd()
+        with TemporaryDirectory() as tmp:
+            try:
+                os.chdir(tmp)
+                Path("scheduled").mkdir()
+                slot = "2026-12-29-1230"
+                data = {"filename":"reel_x.mp4","scheduled_slot":slot,"content_kind":"relationship"}
+                Path("reel_x.mp4").touch()
+                Path(f"scheduled/{slot}.json").write_text(json.dumps(data))
+                self.assertTrue(prepared(slot))
+                self.assertFalse(prepared("2026-12-29-2030"))
+                now = datetime(2026,12,29,12,10,tzinfo=IST)
+                with patch.dict(os.environ, {"GITHUB_EVENT_NAME":"schedule","EVENT_CRON":"40 6 * * *","GITHUB_OUTPUT":"out","GITHUB_ENV":"env"}), patch("daily_batch.datetime") as clk:
+                    clk.now.return_value = now
+                    plan()
+                    self.assertEqual(Path("out").read_text(),"action=publish\n")
+                    self.assertIn(f"REEL_META_PATH=scheduled/{slot}.json",Path("env").read_text())
+                    Path("publish_attempts").mkdir()
+                    Path(f"publish_attempts/{slot}.json").touch()
+                    with self.assertRaisesRegex(RuntimeError,"Unconfirmed"):
+                        plan()
+            finally:
+                os.chdir(old)
+
+    def test_relationship_art(self):
+        import relationship
+        for kind in ("relationship","psychology"):
+            self.assertEqual(relationship.pick_topic(kind,{})[0],kind)
+        rendered=relationship.chat_html({"side":"right","text":"<hello>"})
+        self.assertIn("&lt;hello&gt;",rendered)
+        self.assertIn("chat-line right",rendered)
+
+if __name__ == "__main__":
+    main()

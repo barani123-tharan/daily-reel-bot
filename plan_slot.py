@@ -13,7 +13,7 @@ def resolve(event, cron, mode, now):
     if event == "workflow_dispatch" and mode == "extra":
         return "", None
     if event == "workflow_dispatch" and mode == "scheduled":
-        candidates = SCHEDULES
+        candidates = [c for c,v in SCHEDULES.items() if v[2] in {"am", "pm"}]
     elif event == "schedule" and cron in SCHEDULES:
         candidates = [cron]
     else:
