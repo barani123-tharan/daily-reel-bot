@@ -6,13 +6,13 @@ from pathlib import Path
 import subprocess
 import sys
 
-from reel_growth import IST, SLOTS, SCHEDULES, target_for
+from reel_growth import IST, SLOTS, SLOT_DETAILS, SCHEDULES, EXAMPLE_CRON, target_for
 from video_engine import validate_video
 
 CUTOVER = date(2026, 12, 29)
 BATCH_CRONS = {"30 18 * * *", "53 18 * * *"}
 EXAMPLE_DATE = date(2026, 12, 28)
-EXAMPLE_CRONS = {"50 9 28 12 *", "5 10 28 12 *"}
+EXAMPLE_CRONS = {EXAMPLE_CRON, "39 9 28 12 *"}
 LEGACY_CRONS = {"0 1 * * *", "23 1 * * *", "0 11 * * *", "23 11 * * *"}
 PUBLISH_CRONS = {k: v for k, v in SCHEDULES.items() if v[2] in SLOTS}
 
@@ -20,14 +20,16 @@ def resolve(event, cron, mode, now):
     """Only prepare today's videos; never publish outside the selected window."""
     now = now.astimezone(IST)
     # Explicit user-requested one-off preview of the new format, 28 Dec only.
-    if event == "schedule" and cron in EXAMPLE_CRONS:
-        return ("example", "", None) if now.date() == EXAMPLE_DATE and 15 <= now.hour < 16 else None
+    if (event == "schedule" and cron in EXAMPLE_CRONS) or (event == "workflow_dispatch" and mode == "example"):
+        if now.date() == EXAMPLE_DATE and now.hour == 15 and now.minute < 12:
+            return "example", EXAMPLE_CRON, f"{EXAMPLE_DATE.isoformat()}-1515"
+        return None
     if event == "workflow_dispatch" and mode == "extra":
         return "extra", "", None
     if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
         return ("prepare", "", None) if now.date() >= CUTOVER and now.hour < 6 else None
     if event == "workflow_dispatch" and mode == "scheduled":
-        candidates = list(LEGACY_CRONS) + ["40 14 * * *"] if now.date() == EXAMPLE_DATE else (LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS)
+        candidates = LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS
     elif event == "schedule" and cron in SCHEDULES:
         candidates = [cron]
     else:
@@ -36,9 +38,7 @@ def resolve(event, cron, mode, now):
         target, slot = target_for(candidate, now)
         legacy = candidate in LEGACY_CRONS
         if legacy != (now.date() < CUTOVER):
-            # One extra evening example without altering the legacy 18:30 slot.
-            if not (now.date() == EXAMPLE_DATE and not legacy and slot.endswith("-2030")):
-                continue
+            continue
         if -900 <= (target-now).total_seconds() <= (7200 if legacy else 1800):
             return ("legacy" if legacy else "publish", candidate, slot)
     return None
@@ -58,7 +58,7 @@ def prepared(slot):
         return False
     data = json.loads(path.read_text(encoding="utf-8"))
     label = slot.rsplit("-",1)[-1]
-    return (data.get("scheduled_slot") == slot and data.get("content_kind") == SLOTS[label][2]
+    return (data.get("scheduled_slot") == slot and data.get("content_kind") == SLOT_DETAILS[label][2]
             and Path(data["filename"]).is_file())
 
 def plan():
@@ -76,7 +76,7 @@ def plan():
     if action == "publish" and not prepared(slot):
         raise RuntimeError(f"Missing validated midnight render for {slot}; no publication")
     if action == "example":
-        slot = f"{EXAMPLE_DATE.isoformat()}-2030"
+        slot = f"{EXAMPLE_DATE.isoformat()}-1515"
         if prepared(slot) or attempt(slot).exists() or receipt(slot).exists():
             print("Example already covered; skip.")
             return
@@ -90,7 +90,7 @@ def plan():
         print(f"action={action}", file=out)
     with open(os.environ["GITHUB_ENV"], "a") as env:
         print(f"REEL_CRON={cron}", file=env)
-        if action == "publish":
+        if action in {"publish","example"}:
             print(f"REEL_META_PATH={metadata(slot)}", file=env)
 
 def run(*args):
@@ -104,14 +104,12 @@ def commit(paths, message):
 def prepare(example=False):
     today = datetime.now(IST).date()
     if example:
-        if today != EXAMPLE_DATE or not 15 <= datetime.now(IST).hour < 16:
+        if today != EXAMPLE_DATE or datetime.now(IST).hour != 15 or datetime.now(IST).minute >= 12:
             raise RuntimeError("Example preparation outside one-time window")
     elif today < CUTOVER or datetime.now(IST).hour >= 6:
         raise RuntimeError("Preparation outside the midnight batch window")
     failed = []
-    for label, (hour, minute, kind) in SLOTS.items():
-        if example and label != "2030":
-            continue
+    for label, (hour, minute, kind) in ({"1515": SLOT_DETAILS["1515"]} if example else SLOTS).items():
         slot = f"{today.isoformat()}-{label}"
         if datetime.now(IST).date() != today:
             raise RuntimeError("Batch crossed midnight; stop")
@@ -121,7 +119,7 @@ def prepare(example=False):
         try:
             env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
             # A new process per slot isolates all TTS, render and theme globals.
-            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=2400 if example else 4200)
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=15,minute=12,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if example else 4200)
             data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
             if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
                 raise RuntimeError("Generated metadata mismatch")
@@ -136,6 +134,8 @@ def prepare(example=False):
             print(f"Failed {slot}: {type(e).__name__}: {e}",flush=True)
             failed.append(slot)
             continue
+        if example and datetime.now(IST).minute >= 12:
+            raise RuntimeError("Missed 15:12 example preparation deadline; no publication")
         # Persist this slot independently. Git conflicts stop the batch safely.
         commit([media,path,"latest_meta.json","history.json"],f"Prepare scheduled Reel {slot}")
         print(f"Prepared {slot}: {media}",flush=True)

@@ -9,7 +9,7 @@ import subprocess
 from datetime import datetime
 import requests
 
-from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOTS
+from reel_growth import IST, target_for, wait_for_slot, MIN_SECONDS, MAX_SECONDS, SLOT_DETAILS
 from video_engine import validate_video
 
 TOKEN = os.environ["IG_ACCESS_TOKEN"].strip()
@@ -44,8 +44,8 @@ def duplicate(caption, slot=None):
         if slot and item.get("media_product_type") == "REELS":
             stamp = datetime.fromisoformat(item["timestamp"].replace("Z", "+00:00")).astimezone(IST)
             label = slot.rsplit("-", 1)[-1]
-            if label in SLOTS:
-                hour, minute, _ = SLOTS[label]
+            if label in SLOT_DETAILS:
+                hour, minute, _ = SLOT_DETAILS[label]
                 target = stamp.replace(hour=hour, minute=minute, second=0, microsecond=0)
                 if slot == f"{stamp.date()}-{label}" and -120 <= (stamp-target).total_seconds() <= 900:
                     return item
@@ -105,7 +105,8 @@ def main():
     slot = scheduled_slot or "manual-"+filename.removesuffix(".mp4")
     if scheduled_slot and meta.get("scheduled_slot")!=slot:
         raise RuntimeError("Generated reel slot mismatch")
-    if target and (datetime.now(IST)-target[0]).total_seconds()>15*60:
+    late_limit = 59 if scheduled_slot == "2026-12-28-1515" else 900
+    if target and (datetime.now(IST)-target[0]).total_seconds()>late_limit:
         raise RuntimeError("Missed publishing window; publication skipped")
     receipt=Path("publish_receipts")/(slot+".json")
     if receipt.exists():
@@ -141,7 +142,7 @@ def main():
         record_attempt(slot, filename)
         wait_for_slot(cron)
     # One publication request only. Never retry an ambiguous response blindly.
-    if target and (datetime.now(IST)-target[0]).total_seconds() > 900:
+    if target and (datetime.now(IST)-target[0]).total_seconds() > late_limit:
         raise RuntimeError("Publishing deadline passed; reservation requires review")
     media_id=api("POST",UID+"/media_publish",data={"creation_id":creation})["id"]
     result={"status":"published","slot":slot,"id":media_id,"duration":info["duration"],"topic":meta.get("topic"),"trend_source":meta.get("trend_source"),"published_at":datetime.now(IST).isoformat()}
