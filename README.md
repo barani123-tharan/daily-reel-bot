@@ -1,22 +1,38 @@
 # daily-reel-bot
 
-Two automated Tamil 3D tech reels daily. Intended audience: ages 15–45,
-from curious beginners to working developers.
+Four original Tamil Reels per day, starting 29 December 2026.
 
-- **08:30 and 18:30 IST** target publication times. Jobs start at 06:30 and
-  16:30 IST with backups 23 minutes later. Each job re-reads main after
-  acquiring the shared lock. The backup skips a finished slot, can reuse a
-  validated render, and stops on an unconfirmed publish attempt. The bot
-  prepares the Instagram container in advance and waits for the target.
-  GitHub or Instagram can run late. Scheduled publication stops 15 minutes
-  past the target. Look for the link in `publish_receipts/YYYY-MM-DD-am.json`
-  or the corresponding `-pm.json`. If there is only a reservation in
-  `publish_attempts/`, check the account before taking further action.
-- Manual dispatch defaults to `scheduled`. It can independently start the
-  current slot during the two-hour preparation window and up to 15 minutes
-  after the target. It uses the same lock and duplicate guards. Select
-  `extra` only for an explicitly requested immediate additional post.
-  Code pushes and merges do not trigger Reel publication.
+| Publish time (IST) | Content |
+| --- | --- |
+| 08:30 | Coding and technology |
+| 12:30 | Love and relationship communication |
+| 16:30 | Coding and AI |
+| 20:30 | Everyday behaviour and communication |
+
+- **00:00 IST** starts the batch; 00:23 backup recovers missing renders.
+  Rendering takes time; four videos cannot be guaranteed ready at midnight.
+  Each validated render and per-slot metadata are committed independently to
+  `scheduled/YYYY-MM-DD-HHMM.json`. Actual video files are at the repository root.
+- Coding retains the existing 3D presenter, trend discovery and voice pipeline.
+  Relationship and everyday behaviour use original 2D cartoon chat examples,
+  purple theme, natural Tamil narration and matching captions. The examples
+  are not clinical claims or guaranteed psychological tricks.
+- Publication starts 20 minutes before each target and has a backup at target
+  plus three minutes. The shared lock prevents overlapping writes; each
+  publication reads only its prepared slot and refuses to publish after a
+  15-minute late window. Check `publish_receipts/YYYY-MM-DD-HHMM.json` for
+  the actual Instagram permalink; an attempt without receipt requires manual
+  verification before retrying. A missed render fails closed rather than
+  publishing the wrong video. GitHub/Instagram delays are possible.
+- Manual dispatch: `prepare` recovers missing videos within the midnight
+  preparation window; `scheduled` publishes only the selected current slot;
+  `extra` remains an explicitly requested immediate additional post.
+  The old evening slot is honored on Dec 28 only. No push or merge publishes.
+- This is API-based auto-publishing, not Instagram native Scheduled Content.
+  Editable cover images in the native app are not created. The local video
+  metadata and preview video can be viewed on GitHub before publication.
+- Four daily renders increase compute/storage/API usage. Keep an eye on
+  provider quotas and free-tier limits; no paid services are newly enabled.
 - **58–60 seconds mandatory**: narration fits to 59 seconds with bounded tempo,
   and final MP4 must have portrait 1080×1920 video plus audio; out-of-range
   videos are not published.
@@ -50,5 +66,5 @@ No keys are embedded in source.
 ### Offline checks
 
 With Python 3.11+, FFmpeg and the project dependencies installed, run
-`python test_growth.py` and `python test_slot_guard.py`. The second suite
+`python test_growth.py`, `python test_slot_guard.py`, and `python test_daily_batch.py`. The second suite
 mocks Instagram, Git, video validation and time. It never publishes.
