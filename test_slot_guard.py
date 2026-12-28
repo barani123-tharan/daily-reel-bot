@@ -1,0 +1,101 @@
+"""Offline publication and backup tests. No Instagram, Git or credentials required."""
+from contextlib import chdir
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase, main
+from unittest.mock import patch
+
+from reel_growth import IST
+import plan_slot
+
+
+class SlotTests(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.enterContext(patch.dict(os.environ, {
+            "GITHUB_REPOSITORY": "example/test",
+            "IG_ACCESS_TOKEN": "dummy", "IG_USER_ID": "account",
+            "GITHUB_EVENT_NAME": "schedule", "EVENT_CRON": "23 1 * * *",
+            "GITHUB_OUTPUT": "output", "GITHUB_ENV": "env",
+        }))
+        import publish
+        self.enterContext(chdir(tmp.name))
+        self.pub = publish
+        self.slot = "2026-12-28-am"
+        self.now = datetime(2026, 12, 28, 6, 30, tzinfo=IST)
+        for module in ("reel_growth", "publish", "plan_slot"):
+            clock = self.enterContext(patch(module + ".datetime", wraps=datetime))
+            clock.now.side_effect = lambda tz: self.now.astimezone(tz)
+        self.enterContext(patch("reel_growth.time.sleep", side_effect=self.advance))
+        self.enterContext(patch("publish.validate_video", return_value={
+            "duration": 59.0, "has_audio": True, "width": 1080, "height": 1920}))
+        self.enterContext(patch("publish.wait_for_pages", return_value="https://example.org/test.mp4"))
+        self.git = self.enterContext(patch("publish.subprocess.run"))
+        self.posts = []
+        self.ambiguous = False
+        self.enterContext(patch("publish.api", side_effect=self.api))
+        self.meta = {"filename": "reel_test.mp4", "caption": "New reel", "scheduled_slot": self.slot}
+        Path("latest_meta.json").write_text(json.dumps(self.meta))
+        Path(self.meta["filename"]).write_bytes(b"mock")
+        os.environ["REEL_CRON"] = "0 1 * * *"
+
+    def advance(self, seconds):
+        self.now += timedelta(seconds=seconds)
+
+    def api(self, method, path, **kwargs):
+        if path == "account/media":
+            return {"data": []} if method == "GET" else {"id": "container"}
+        if path == "container":
+            return {"status_code": "FINISHED"}
+        if path == "account/media_publish":
+            self.assertTrue(Path(f"publish_attempts/{self.slot}.json").exists())
+            self.assertEqual(self.git.call_count, 3)
+            self.posts.append(self.now)
+            if self.ambiguous:
+                raise RuntimeError("Ambiguous response")
+            return {"id": "published"}
+        if path == "published":
+            return {"permalink": "https://example.org/reel", "timestamp": self.now.isoformat()}
+        raise AssertionError(path)
+
+    def test_on_time_and_backup_skips(self):
+        target = self.now + timedelta(hours=2)
+        self.pub.main()
+        self.pub.main()
+        plan_slot.plan()
+        self.assertEqual(self.posts, [target])
+        self.assertFalse(Path("output").exists())
+        receipt = json.loads(Path(f"publish_receipts/{self.slot}.json").read_text())
+        self.assertEqual(receipt["permalink"], "https://example.org/reel")
+
+    def test_uncertain_response_blocks_second_post(self):
+        self.ambiguous = True
+        with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+            self.pub.main()
+        with self.assertRaisesRegex(RuntimeError, "Unconfirmed"):
+            plan_slot.plan()
+        self.assertEqual(len(self.posts), 1)
+
+    def test_backup_reuses_same_slot_only(self):
+        self.advance(23 * 60)
+        plan_slot.plan()
+        self.assertIn("reuse=true", Path("output").read_text())
+        self.now = self.now.replace(day=29)
+        Path("output").write_text("")
+        plan_slot.plan()
+        self.assertIn("reuse=false", Path("output").read_text())
+
+    def test_same_slot_different_caption(self):
+        media = {"caption": "Another caption", "media_product_type": "REELS",
+                 "timestamp": "2026-12-28T03:00:05+0000", "id": "existing"}
+        with patch("publish.api", return_value={"data": [media]}):
+            self.assertEqual(self.pub.duplicate("New reel", self.slot), media)
+            self.assertIsNone(self.pub.duplicate("New reel", "2026-12-28-pm"))
+
+
+if __name__ == "__main__":
+    main()

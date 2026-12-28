@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import time
+import subprocess
 from datetime import datetime
 import requests
 
@@ -35,9 +36,29 @@ def api(method, path, **kw):
 def normalized(text):
     return " ".join(str(text).split()).casefold()
 
-def duplicate(caption):
-    items=api("GET",UID+"/media",params={"fields":"id,caption,permalink,timestamp","limit":50})
-    return next((x for x in items.get("data",[]) if normalized(x.get("caption",""))==normalized(caption)),None)
+def duplicate(caption, slot=None):
+    items=api("GET",UID+"/media",params={"fields":"id,caption,permalink,timestamp,media_product_type","limit":50})
+    for item in items["data"]:
+        if normalized(item.get("caption", "")) == normalized(caption):
+            return item
+        if slot and item.get("media_product_type") == "REELS":
+            stamp = datetime.fromisoformat(item["timestamp"].replace("Z", "+00:00")).astimezone(IST)
+            label = "am" if stamp.hour < 12 else "pm"
+            if slot == f"{stamp.date()}-{label}" and stamp.hour >= (6 if label == "am" else 16):
+                return item
+    return None
+
+
+def record_attempt(slot, filename):
+    # Persist BEFORE media_publish. A network failure must never provoke a second POST.
+    path = Path("publish_attempts") / (slot + ".json")
+    path.parent.mkdir(exist_ok=True)
+    with path.open("x", encoding="utf-8") as f:
+        json.dump({"slot":slot, "filename":filename, "created_at":datetime.now(IST).isoformat()}, f)
+    for args in (["add", str(path)], ["commit", "-m", f"Reserve Instagram publish slot {slot}"],
+                 ["push", "origin", "HEAD:main"]):
+        subprocess.run(["git", *args], check=True)
+
 
 def save_receipt(path, record):
     path.parent.mkdir(exist_ok=True)
@@ -45,12 +66,16 @@ def save_receipt(path, record):
     print("Instagram publication receipt:",json.dumps(record,ensure_ascii=False),flush=True)
 
 def wait_for_pages(url, expected):
-    for _ in range(30):
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    raw = f"https://raw.githubusercontent.com/{OWNER}/{REPO}/{revision}/{url.rsplit('/',1)[1]}"
+    for attempt in range(30):
+        # A workflow token push may not trigger a GitHub Pages build.
+        source = raw if attempt >= 3 and attempt % 2 else url
         try:
-            response=requests.get(url,timeout=20)
+            response=requests.get(source,timeout=20)
             if response.ok and hashlib.sha256(response.content).hexdigest()==expected:
-                print("Hosted MP4 hash verified",flush=True)
-                return
+                print("Hosted MP4 hash verified:",source,flush=True)
+                return source
         except requests.RequestException:
             pass
         time.sleep(10)
@@ -69,8 +94,9 @@ def main():
         raise RuntimeError("Empty caption")
     cron=os.getenv("REEL_CRON","")
     target=target_for(cron)
-    slot=target[1] if target else "manual-"+filename.removesuffix(".mp4")
-    if target and meta.get("scheduled_slot")!=slot:
+    scheduled_slot = target[1] if target else None
+    slot = scheduled_slot or "manual-"+filename.removesuffix(".mp4")
+    if scheduled_slot and meta.get("scheduled_slot")!=slot:
         raise RuntimeError("Generated reel slot mismatch")
     if target and (datetime.now(IST)-target[0]).total_seconds()>15*60:
         raise RuntimeError("Missed publishing window; publication skipped")
@@ -78,13 +104,13 @@ def main():
     if receipt.exists():
         print("Slot already recorded; skipping duplicate publication")
         return
-    prior=duplicate(caption)
+    prior=duplicate(caption, scheduled_slot)
     if prior:
         save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink")})
         return
     expected=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     video_url=f"https://{OWNER}.github.io/{REPO}/{filename}"
-    wait_for_pages(video_url,expected)
+    video_url=wait_for_pages(video_url,expected)
     creation=api("POST",UID+"/media",data={"media_type":"REELS","video_url":video_url,"caption":caption})["id"]
     for _ in range(30):
         status=api("GET",creation,params={"fields":"status_code"}).get("status_code")
@@ -96,11 +122,15 @@ def main():
     else:
         raise RuntimeError("Instagram processing timed out; no publish attempted")
     # Container is ready before the target. No manual action is required.
-    wait_for_slot(cron)
-    prior=duplicate(caption)
+    # Reserve the slot shortly before the deadline, keeping Git I/O off the final second.
+    wait_for_slot(cron, lead_seconds=30)
+    prior=duplicate(caption, scheduled_slot)
     if prior:
         save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink")})
         return
+    if scheduled_slot:
+        record_attempt(slot, filename)
+        wait_for_slot(cron)
     # One publication request only. Never retry an ambiguous response blindly.
     media_id=api("POST",UID+"/media_publish",data={"creation_id":creation})["id"]
     result={"status":"published","slot":slot,"id":media_id,"duration":info["duration"],"topic":meta.get("topic"),"trend_source":meta.get("trend_source"),"published_at":datetime.now(IST).isoformat()}

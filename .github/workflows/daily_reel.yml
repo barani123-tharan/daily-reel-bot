@@ -1,9 +1,20 @@
 name: Daily Auto Instagram Reel
 on:
   schedule:
-    - cron: '56 2 * * *'   # 08:26 IST preparation; publish 09:00 IST
-    - cron: '26 12 * * *'  # 17:56 IST preparation; publish 18:30 IST
+    - cron: '0 1 * * *'    # 06:30 IST -> 08:30
+    - cron: '23 1 * * *'   # 06:53 IST backup
+    - cron: '0 11 * * *'   # 16:30 IST -> 18:30
+    - cron: '23 11 * * *'  # 16:53 IST backup
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Use scheduled to prepare the current slot. Extra publishes immediately.'
+        type: choice
+        required: true
+        default: scheduled
+        options:
+          - scheduled
+          - extra
 concurrency:
   group: daily-reel-bot
   cancel-in-progress: false
@@ -13,19 +24,30 @@ jobs:
   build-and-post:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 155
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # Re-read receipts after acquiring the concurrency lock.
+      - name: Check slot, publication attempts and reusable video
+        id: slot
+        env:
+          EVENT_CRON: ${{ github.event.schedule }}
+          DISPATCH_MODE: ${{ inputs.mode }}
+        run: python3 plan_slot.py
       - uses: actions/setup-python@v5
+        if: steps.slot.outputs.proceed == 'true'
         with:
           python-version: '3.11'
       - name: Install renderer, Tamil fonts and Python dependencies
+        if: steps.slot.outputs.proceed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core blender xvfb xauth libgl1-mesa-dri unzip
           pip install -r requirements.txt
           playwright install --with-deps chromium
       - name: Install pinned free offline Rhubarb phonetic recognizer
+        if: steps.slot.outputs.proceed == 'true' && steps.slot.outputs.reuse != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -37,8 +59,8 @@ jobs:
           chmod +x "$binary"
           dirname "$binary" >> "$GITHUB_PATH"
       - name: Generate 58–60 second trend-aware 3D Tamil reel
+        if: steps.slot.outputs.proceed == 'true' && steps.slot.outputs.reuse != 'true'
         env:
-          REEL_CRON: ${{ github.event.schedule }}
           REEL_3D_PRESENTER: ${{ vars.REEL_3D_PRESENTER || 'blender' }}
           REEL_LOCAL_VISEMES: ${{ vars.REEL_LOCAL_VISEMES || 'rhubarb' }}
           PRESENTER_VIDEO: ${{ vars.PRESENTER_VIDEO || 'assets/presenter.mp4' }}
@@ -51,21 +73,22 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python -u generate.py
-      - name: Host validated Reel on GitHub Pages
+      - name: Host validated Reel
+        if: steps.slot.outputs.proceed == 'true'
         run: |
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
           git add -A reel_*.mp4 latest_meta.json history.json
           git diff --cached --quiet || git commit -m "Auto-generate 59-second Tamil reel"
           git push
-      - name: Automatically publish at 09:00 / 18:30 IST
+      - name: Automatically publish at 08:30 / 18:30 IST
+        if: steps.slot.outputs.proceed == 'true'
         env:
-          REEL_CRON: ${{ github.event.schedule }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python -u publish.py
       - name: Persist publication receipt
-        if: always()
+        if: always() && steps.slot.outputs.proceed == 'true'
         run: |
           if test -d publish_receipts; then
             git add publish_receipts/

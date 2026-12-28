@@ -12,7 +12,12 @@ IST = timezone(timedelta(hours=5, minutes=30))
 TARGET_SECONDS = 59.0
 MIN_SECONDS = 58.0
 MAX_SECONDS = 60.0
-SCHEDULES = {"56 2 * * *": (9, 0, "am"), "26 12 * * *": (18, 30, "pm")}
+SCHEDULES = {
+    "0 1 * * *": (8, 30, "am"),   # 06:30 IST
+    "23 1 * * *": (8, 30, "am"),  # Backup if the first run is lost
+    "0 11 * * *": (18, 30, "pm"),
+    "23 11 * * *": (18, 30, "pm"),
+}
 TECH = re.compile(r"\b(?:ai|artificial intelligence|coding|programming|developer|software|github|python|javascript|react|web|browser|database|sql|cloud|security|cybersecurity|linux|android|ios|app|api|data|server|open source|chip|computer|tech|machine learning|chatgpt|gemini|automation|robot|passkey|privacy)\b", re.I)
 
 def duration(path):
@@ -35,22 +40,25 @@ def fit_narration(source, output):
     return str(output),actual
 
 def target_for(cron, now=None):
-    if cron not in SCHEDULES:
+    if not cron:
         return None
+    if cron not in SCHEDULES:
+        raise ValueError("Unknown automated publishing slot")
     now=now or datetime.now(IST)
     h,m,label=SCHEDULES[cron]
     target=now.astimezone(IST).replace(hour=h,minute=m,second=0,microsecond=0)
     return target, f"{target.date().isoformat()}-{label}"
 
-def wait_for_slot(cron, max_late_minutes=15):
+def wait_for_slot(cron, max_late_minutes=15, *, lead_seconds=0):
     result=target_for(cron)
     if result is None:
         return
     target,slot=result
     now=datetime.now(IST)
     wait=(target-now).total_seconds()
-    if wait < -max_late_minutes*60 or wait > 3600:
+    if wait < -max_late_minutes*60 or wait > 7200:
         raise RuntimeError(f"Outside approved publishing window for {slot}; not publishing")
+    wait -= lead_seconds
     print(f"Publish slot: {target.isoformat()}, wait={max(0,wait):.1f}s",flush=True)
     if wait>0:
         time.sleep(wait)
