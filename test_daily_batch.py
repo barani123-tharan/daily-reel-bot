@@ -29,6 +29,14 @@ class BatchTests(TestCase):
         self.assertIsNone(resolve("schedule","40 2 * * *","",midnight.replace(hour=9)))
         self.assertEqual(resolve("workflow_dispatch","","scheduled",midnight.replace(hour=12,minute=10))[2],"2026-12-29-1230")
 
+    def test_one_off_example(self):
+        d = datetime(2026,12,28,15,20,tzinfo=IST)
+        self.assertEqual(resolve("schedule","50 9 28 12 *","",d),("example","",None))
+        self.assertIsNone(resolve("schedule","50 9 28 12 *","",d.replace(day=29)))
+        self.assertEqual(resolve("schedule","40 14 * * *","",d.replace(hour=20,minute=10)),
+                         ("publish","40 14 * * *","2026-12-28-2030"))
+        self.assertIsNone(resolve("schedule","40 10 * * *","",d.replace(hour=16,minute=10)))
+
     def test_ready_slot_isolated(self):
         old = Path.cwd()
         with TemporaryDirectory() as tmp:

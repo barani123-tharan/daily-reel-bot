@@ -11,18 +11,23 @@ from video_engine import validate_video
 
 CUTOVER = date(2026, 12, 29)
 BATCH_CRONS = {"30 18 * * *", "53 18 * * *"}
+EXAMPLE_DATE = date(2026, 12, 28)
+EXAMPLE_CRONS = {"50 9 28 12 *", "5 10 28 12 *"}
 LEGACY_CRONS = {"0 1 * * *", "23 1 * * *", "0 11 * * *", "23 11 * * *"}
 PUBLISH_CRONS = {k: v for k, v in SCHEDULES.items() if v[2] in SLOTS}
 
 def resolve(event, cron, mode, now):
     """Only prepare today's videos; never publish outside the selected window."""
     now = now.astimezone(IST)
+    # Explicit user-requested one-off preview of the new format, 28 Dec only.
+    if event == "schedule" and cron in EXAMPLE_CRONS:
+        return ("example", "", None) if now.date() == EXAMPLE_DATE and 15 <= now.hour < 16 else None
     if event == "workflow_dispatch" and mode == "extra":
         return "extra", "", None
     if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
         return ("prepare", "", None) if now.date() >= CUTOVER and now.hour < 6 else None
     if event == "workflow_dispatch" and mode == "scheduled":
-        candidates = LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS
+        candidates = list(LEGACY_CRONS) + ["40 14 * * *"] if now.date() == EXAMPLE_DATE else (LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS)
     elif event == "schedule" and cron in SCHEDULES:
         candidates = [cron]
     else:
@@ -31,7 +36,9 @@ def resolve(event, cron, mode, now):
         target, slot = target_for(candidate, now)
         legacy = candidate in LEGACY_CRONS
         if legacy != (now.date() < CUTOVER):
-            continue
+            # One extra evening example without altering the legacy 18:30 slot.
+            if not (now.date() == EXAMPLE_DATE and not legacy and slot.endswith("-2030")):
+                continue
         if -900 <= (target-now).total_seconds() <= (7200 if legacy else 1800):
             return ("legacy" if legacy else "publish", candidate, slot)
     return None
@@ -68,6 +75,11 @@ def plan():
         raise RuntimeError(f"Unconfirmed publication for {slot}; verify Instagram before retry.")
     if action == "publish" and not prepared(slot):
         raise RuntimeError(f"Missing validated midnight render for {slot}; no publication")
+    if action == "example":
+        slot = f"{EXAMPLE_DATE.isoformat()}-2030"
+        if prepared(slot) or attempt(slot).exists() or receipt(slot).exists():
+            print("Example already covered; skip.")
+            return
     if action == "prepare":
         today = datetime.now(IST).date().isoformat()
         if all(prepared(f"{today}-{label}") or receipt(f"{today}-{label}").exists()
@@ -89,12 +101,17 @@ def commit(paths, message):
     run("git","commit","-m",message)
     run("git","push","origin","HEAD:main")
 
-def prepare():
+def prepare(example=False):
     today = datetime.now(IST).date()
-    if today < CUTOVER or datetime.now(IST).hour >= 6:
+    if example:
+        if today != EXAMPLE_DATE or not 15 <= datetime.now(IST).hour < 16:
+            raise RuntimeError("Example preparation outside one-time window")
+    elif today < CUTOVER or datetime.now(IST).hour >= 6:
         raise RuntimeError("Preparation outside the midnight batch window")
     failed = []
     for label, (hour, minute, kind) in SLOTS.items():
+        if example and label != "2030":
+            continue
         slot = f"{today.isoformat()}-{label}"
         if datetime.now(IST).date() != today:
             raise RuntimeError("Batch crossed midnight; stop")
@@ -104,7 +121,7 @@ def prepare():
         try:
             env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
             # A new process per slot isolates all TTS, render and theme globals.
-            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=4200)
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=2400 if example else 4200)
             data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
             if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
                 raise RuntimeError("Generated metadata mismatch")
@@ -130,5 +147,7 @@ if __name__ == "__main__":
         plan()
     elif sys.argv[1:] == ["prepare"]:
         prepare()
+    elif sys.argv[1:] == ["example"]:
+        prepare(example=True)
     else:
         raise SystemExit("Use plan or prepare")

@@ -1,6 +1,8 @@
 name: Daily Auto Instagram Reel
 on:
   schedule:
+    - cron: '50 9 28 12 *' # 28 Dec 15:20 IST: one-off example preparation
+    - cron: '5 10 28 12 *' # 28 Dec 15:35 IST: one-off example backup
     - cron: '30 18 * * *'  # 00:00 IST: prepare all four
     - cron: '53 18 * * *'  # 00:23 IST: recover missing renders
     - cron: '40 2 * * *'   # 08:10 IST -> 08:30
@@ -49,14 +51,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install renderer, Tamil fonts and Python dependencies
-        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core blender xvfb xauth libgl1-mesa-dri unzip
           pip install -r requirements.txt
           playwright install --with-deps chromium
       - name: Install pinned free offline Rhubarb phonetic recognizer
-        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -79,7 +81,7 @@ jobs:
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
       - name: Generate original Tamil videos
-        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'example' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
         env:
           REEL_3D_PRESENTER: ${{ vars.REEL_3D_PRESENTER || 'blender' }}
           REEL_LOCAL_VISEMES: ${{ vars.REEL_LOCAL_VISEMES || 'rhubarb' }}
@@ -95,6 +97,8 @@ jobs:
         run: |
           if [ "${{ steps.slot.outputs.action }}" = prepare ]; then
             python -u daily_batch.py prepare
+          elif [ "${{ steps.slot.outputs.action }}" = example ]; then
+            python -u daily_batch.py example
           else
             python -u generate.py
           fi
