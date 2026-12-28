@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 
 from reel_growth import IST, SLOTS, target_for
 from daily_batch import resolve, PUBLISH_CRONS, prepared, plan
@@ -31,7 +31,11 @@ class BatchTests(TestCase):
 
     def test_one_off_example(self):
         d = datetime(2026,12,28,15,10,tzinfo=IST)
-        self.assertEqual(resolve("schedule","45 9 28 12 *","",d),("example","45 9 28 12 *","2026-12-28-1527"))
+        self.assertIsNone(resolve("schedule","45 9 28 12 *","",d))
+        self.assertIsNone(resolve("workflow_dispatch","","example",d))
+        self.assertEqual(resolve("workflow_dispatch","","relationship_test",d),("test","","2026-12-28-relationship-test"))
+        self.assertIsNone(resolve("workflow_dispatch","","relationship_test",d.replace(hour=16)))
+        self.assertIsNone(resolve("workflow_dispatch","","relationship_test",d.replace(day=29)))
         self.assertIsNone(resolve("schedule","45 9 28 12 *","",d.replace(day=29)))
         self.assertIsNone(resolve("schedule","40 14 * * *","",d.replace(hour=20,minute=10)))
         self.assertIsNone(resolve("schedule","40 10 * * *","",d.replace(hour=16,minute=10)))
@@ -68,6 +72,27 @@ class BatchTests(TestCase):
         rendered=relationship.chat_html({"side":"right","text":"<hello>"})
         self.assertIn("&lt;hello&gt;",rendered)
         self.assertIn("chat-line right",rendered)
+
+    def test_relationship_script_retry_and_original_fallback(self):
+        import relationship
+        from copy import deepcopy
+        valid = relationship._fallback("relationship",[])
+        invalid = deepcopy(valid)
+        for scene in invalid["scenes"]:
+            scene["elements"] = [{"type":"ok_card","text":"Test"}]
+        call = Mock(side_effect=[invalid, deepcopy(valid)])
+        result=relationship.script("relationship",valid["topic"],call,[],[],"")
+        self.assertEqual(call.call_count,2)
+        self.assertEqual(result["script_source"],"gemini_repaired")
+        call=Mock(side_effect=[invalid, invalid])
+        result=relationship.script("relationship","Other topic",call,[],[],"")
+        self.assertEqual(result["script_source"],"authored_fallback")
+        self.assertEqual(result["topic"],valid["topic"])
+        self.assertEqual(len(result["scenes"]),7)
+        self.assertTrue(all(s["elements"][0]["type"]=="chat_bubble" for s in result["scenes"]))
+        with self.assertRaisesRegex(RuntimeError,"No unused"):
+            relationship._fallback("relationship",[valid["topic"]])
+        relationship._fallback("psychology",[])
 
 if __name__ == "__main__":
     main()
