@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Prepare: midnight batch. Scheduled: publish the current slot. Relationship_test: one-time authorized relationship test. Extra: immediate additional Reel.'
+        description: 'Prepare: midnight batch. Scheduled: publish the current slot. Relationship_test: one-time authorized relationship test. Extra: immediate additional tech Reel. Extra_relationship: immediate additional 2D relationship Reel.'
         type: choice
         required: true
         default: scheduled
@@ -25,6 +25,7 @@ on:
           - prepare
           - relationship_test
           - extra
+          - extra_relationship
 concurrency:
   group: daily-reel-${{ (github.event.schedule == '30 18 * * *' || github.event.schedule == '53 18 * * *' || inputs.mode == 'prepare') && 'prep' || (github.event.schedule == '40 2 * * *' || github.event.schedule == '3 3 * * *') && '0830' || (github.event.schedule == '40 6 * * *' || github.event.schedule == '3 7 * * *') && '1230' || (github.event.schedule == '40 10 * * *' || github.event.schedule == '3 11 * * *') && '1630' || (github.event.schedule == '40 14 * * *' || github.event.schedule == '3 15 * * *') && '2030' || 'manual-legacy' }}
   cancel-in-progress: false
@@ -70,11 +71,11 @@ jobs:
           test -n "$binary"
           chmod +x "$binary"
           dirname "$binary" >> "$GITHUB_PATH"
-      - name: Install lightweight relationship test renderer
-        if: steps.slot.outputs.action == 'test'
+      - name: Install lightweight relationship renderer
+        if: steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'extra_relationship'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-lohit-taml fonts-dejavu-core
           pip install -r requirements.txt
           playwright install --with-deps chromium
       - name: Install publishing dependencies
@@ -89,7 +90,7 @@ jobs:
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
       - name: Generate original Tamil videos
-        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'prepare' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra' || steps.slot.outputs.action == 'extra_relationship'
         env:
           REEL_3D_PRESENTER: ${{ vars.REEL_3D_PRESENTER || 'blender' }}
           REEL_LOCAL_VISEMES: ${{ vars.REEL_LOCAL_VISEMES || 'rhubarb' }}
@@ -111,19 +112,19 @@ jobs:
             python -u generate.py
           fi
       - name: Host legacy or explicitly extra Reel
-        if: steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra' || steps.slot.outputs.action == 'extra_relationship'
         run: |
           git config user.name "DailyReelBot"
           git config user.email "bot@users.noreply.github.com"
           python -u daily_batch.py host
       - name: Automatically publish selected slot
-        if: steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra'
+        if: steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra' || steps.slot.outputs.action == 'extra_relationship'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
         run: python -u publish.py
       - name: Persist publication receipt
-        if: always() && (steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra')
+        if: always() && (steps.slot.outputs.action == 'publish' || steps.slot.outputs.action == 'test' || steps.slot.outputs.action == 'legacy' || steps.slot.outputs.action == 'extra' || steps.slot.outputs.action == 'extra_relationship')
         run: |
           if test -d publish_receipts; then
             git add publish_receipts/

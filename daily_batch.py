@@ -25,8 +25,8 @@ def resolve(event, cron, mode, now):
         return None
     if event == "workflow_dispatch" and mode == "relationship_test":
         return ("test", "", TEST_SLOT) if now.date() == TEST_DATE and now.hour < 16 else None
-    if event == "workflow_dispatch" and mode == "extra":
-        return "extra", "", None
+    if event == "workflow_dispatch" and mode in {"extra", "extra_relationship"}:
+        return mode, "", None
     if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
         return ("prepare", "", None) if now.date() >= CUTOVER and now.hour < 6 else None
     if event == "workflow_dispatch" and mode == "scheduled":
@@ -90,6 +90,11 @@ def plan():
             print(f"REEL_META_PATH={metadata(slot)}", file=env)
         if action == "test":
             print(f"REEL_ONE_OFF_SLOT={TEST_SLOT}", file=env)
+        if action == "extra_relationship":
+            print("REEL_CONTENT=relationship", file=env)
+            print("REEL_SLOT=", file=env)
+            print("REEL_ONE_OFF_SLOT=", file=env)
+            print("REEL_META_PATH=latest_meta.json", file=env)
 
 def run(*args):
     subprocess.run(args, check=True)

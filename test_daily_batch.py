@@ -40,6 +40,28 @@ class BatchTests(TestCase):
         self.assertIsNone(resolve("schedule","40 14 * * *","",d.replace(hour=20,minute=10)))
         self.assertIsNone(resolve("schedule","40 10 * * *","",d.replace(hour=16,minute=10)))
 
+    def test_extra_relationship_is_unrestricted_manual_run(self):
+        for day in (28, 29, 30):
+            for hour in (0, 8, 16, 23):
+                now = datetime(2026, 12, day, hour, 0, tzinfo=IST)
+                self.assertEqual(resolve("workflow_dispatch", "", "extra_relationship", now),
+                                 ("extra_relationship", "", None))
+        self.assertEqual(resolve("workflow_dispatch", "", "extra", now), ("extra", "", None))
+        self.assertEqual(resolve("schedule", "40 6 * * *", "extra_relationship",
+                                 now.replace(hour=12, minute=10))[0], "publish")
+
+    def test_extra_relationship_plan_uses_manual_metadata(self):
+        with TemporaryDirectory() as tmp:
+            out, env = Path(tmp) / "out", Path(tmp) / "env"
+            with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "workflow_dispatch",
+                            "DISPATCH_MODE": "extra_relationship", "EVENT_CRON": "",
+                            "GITHUB_OUTPUT": str(out), "GITHUB_ENV": str(env)}):
+                plan()
+            self.assertEqual(out.read_text(), "action=extra_relationship\n")
+            self.assertEqual(dict(line.split("=", 1) for line in env.read_text().splitlines()),
+                             {"REEL_CRON": "", "REEL_CONTENT": "relationship", "REEL_SLOT": "",
+                              "REEL_ONE_OFF_SLOT": "", "REEL_META_PATH": "latest_meta.json"})
+
     def test_ready_slot_isolated(self):
         old = Path.cwd()
         with TemporaryDirectory() as tmp:
