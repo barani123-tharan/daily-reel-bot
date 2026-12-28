@@ -97,6 +97,21 @@ class SlotTests(TestCase):
                 self.assertIsNone(self.pub.duplicate("New Reel",f"2026-12-29-{label}"))
             self.assertEqual(self.pub.duplicate("New Reel","2026-12-29-1230"),media)
 
+    def test_new_one_time_test_isolated(self):
+        self.slot = "2026-12-28-relationship-test"
+        self.now = self.now.replace(hour=15,minute=30)
+        self.meta.update(scheduled_slot=self.slot,content_kind="relationship")
+        Path("latest_meta.json").write_text(json.dumps(self.meta))
+        with patch.dict(os.environ,{"REEL_CRON":"","REEL_ONE_OFF_SLOT":self.slot}):
+            self.pub.main()
+            self.pub.main()
+            self.assertEqual(len(self.posts),1)
+            receipt=json.loads(Path(f"publish_receipts/{self.slot}.json").read_text())
+            self.assertEqual(receipt["status"],"published")
+            self.now=self.now.replace(hour=16,minute=15)
+            with self.assertRaisesRegex(RuntimeError,"expired"):
+                self.pub.main()
+
     def test_same_slot_different_caption(self):
         media = {"caption": "Another caption", "media_product_type": "REELS",
                  "timestamp": "2026-12-28T03:00:05+0000", "id": "existing"}
