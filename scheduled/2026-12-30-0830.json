@@ -1,0 +1,20 @@
+{
+  "filename": "reel_javascript_la_0_1_0__1798570328.mp4",
+  "visual_signature": null,
+  "presenter": {
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-30-0830",
+  "content_kind": "tech",
+  "script_source": "gemini",
+  "caption": "Why 0.1 + 0.2 !== 0.3 in JavaScript! 🤯\n\nEver wondered why your code fails this simple math? Here is why it happens:\n✅ Binary storage limits create precision errors\n✅ 0.1 + 0.2 actually equals 0.30000000000000004\n✅ Use toFixed() or integer math to fix it\n\nSave this before your next interview or production deploy!\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nNeenga indha bug-ah face panni irukeengala? 👇\n\n#javascript #codingtips #webdevelopment #tamiltech #softwareengineering #interviewtips",
+  "title": "JS-la 0.1 + 0.2 False?",
+  "topic": "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!",
+  "bucket": "interview",
+  "day": 18,
+  "release_tag": "reel-2026-12-30",
+  "media_sha256": "d8275751c22a4654f4d460ab3c067e1be651bfa68a871b2a675d61737bb78918"
+}

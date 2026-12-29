@@ -1,44 +1,18 @@
 {
-  "filename": "reel_a_kind_way_to_say_yo_1798530144.mp4",
-  "visual_signature": {
-    "setting_ids": [
-      "park",
-      "balcony",
-      "cafe",
-      "park",
-      "study",
-      "metro",
-      "rooftop"
-    ],
-    "palette_id": "forest",
-    "character_hashes": [
-      "a38bf5a1f164fd0c2f646cf2",
-      "de55fa5961d12006c2a632f5"
-    ],
-    "layout_pattern": [
-      "park:full_body:typing",
-      "balcony:over_shoulder:notification",
-      "cafe:wide:typing",
-      "park:full_body:split_chat",
-      "study:split_screen:typing",
-      "metro:over_shoulder:typing",
-      "rooftop:wide:dashed"
-    ]
-  },
+  "filename": "reel_javascript_la_0_1_0__1798570328.mp4",
+  "visual_signature": null,
   "presenter": {
-    "presenter": "off",
-    "lip_sync": "none"
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": null,
-  "content_kind": "relationship",
+  "scheduled_slot": "2026-12-30-0830",
+  "content_kind": "tech",
   "script_source": "gemini",
-  "caption": "உறவுகளில் இடைவெளி வரும்போது அன்பை வெளிப்படுத்த சரியான வார்த்தைகள் அவசியம். Here is how to say I miss you kindly. #relationshipgoals #healthycommunication #tamillove #missingyou #emotionalintelligence #anbu",
-  "title": "Kind Ways to Say I Miss You",
-  "topic": "A kind way to say you miss someone",
-  "bucket": "relationship",
-  "day": 17,
-  "release_tag": "reel-manual-52474765702",
-  "media_sha256": "376485efb967c34cac9da0414caafc56764037686c9d564b22219cf6ee8c8180"
+  "caption": "Why 0.1 + 0.2 !== 0.3 in JavaScript! 🤯\n\nEver wondered why your code fails this simple math? Here is why it happens:\n✅ Binary storage limits create precision errors\n✅ 0.1 + 0.2 actually equals 0.30000000000000004\n✅ Use toFixed() or integer math to fix it\n\nSave this before your next interview or production deploy!\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nNeenga indha bug-ah face panni irukeengala? 👇\n\n#javascript #codingtips #webdevelopment #tamiltech #softwareengineering #interviewtips",
+  "title": "JS-la 0.1 + 0.2 False?",
+  "topic": "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!",
+  "bucket": "interview",
+  "day": 18
 }
