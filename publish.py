@@ -59,12 +59,16 @@ def duplicate(caption, slot=None):
 
 def record_attempt(slot, filename):
     # Persist BEFORE media_publish. A network failure must never provoke a second POST.
+    # Refresh main before reserving so unrelated render commits do not cause a lost slot.
+    subprocess.run(["git", "pull", "--rebase", "origin", "main"], check=True)
+    if (Path("publish_receipts") / (slot + ".json")).exists():
+        raise RuntimeError(f"Publication already recorded for {slot}; do not publish")
     path = Path("publish_attempts") / (slot + ".json")
     path.parent.mkdir(exist_ok=True)
     with path.open("x", encoding="utf-8") as f:
         json.dump({"slot":slot, "filename":filename, "created_at":datetime.now(IST).isoformat()}, f)
     for args in (["add", str(path)], ["commit", "-m", f"Reserve Instagram publish slot {slot}"],
-                 ["push", "origin", "HEAD:main"]):
+                 ["pull", "--rebase", "origin", "main"], ["push", "origin", "HEAD:main"]):
         subprocess.run(["git", *args], check=True)
 
 
@@ -159,8 +163,8 @@ def main():
     if prior:
         save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink"),"instagram_timestamp":prior.get("timestamp")})
         return
+    record_attempt(slot, filename)
     if scheduled_slot:
-        record_attempt(slot, filename)
         wait_for_slot(cron)
     # One publication request only. Never retry an ambiguous response blindly.
     if target and (datetime.now(IST)-target[0]).total_seconds() > late_limit:
