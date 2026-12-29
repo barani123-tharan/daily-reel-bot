@@ -23,7 +23,9 @@ class BatchTests(TestCase):
     def test_batch_and_cutover(self):
         midnight = datetime(2026,12,29,0,0,tzinfo=IST)
         self.assertEqual(resolve("schedule","30 18 * * *","",midnight),("prepare","",None))
-        self.assertIsNone(resolve("schedule","30 18 * * *","",midnight.replace(hour=6)))
+        self.assertEqual(resolve("schedule","30 18 * * *","",midnight.replace(hour=6)),("prepare","",None))
+        self.assertEqual(resolve("workflow_dispatch","","prepare",midnight.replace(hour=13)),("prepare","",None))
+        self.assertIsNone(resolve("workflow_dispatch","","prepare",midnight.replace(hour=20,minute=30)))
         self.assertEqual(resolve("schedule","0 11 * * *","",midnight.replace(day=28,hour=16,minute=30))[0],"legacy")
         self.assertIsNone(resolve("schedule","0 11 * * *","",midnight.replace(hour=16,minute=30)))
         self.assertIsNone(resolve("schedule","40 2 * * *","",midnight.replace(hour=9)))
