@@ -1,4 +1,0 @@
-requests
-edge-tts
-playwright
-Pillow
