@@ -3,6 +3,14 @@ on:
   schedule:
     - cron: '30 18 * * *'  # 00:00 IST: prepare all four
     - cron: '53 18 * * *'  # 00:23 IST: recover missing renders
+    - cron: '47 22 * * *'  # 04:17 IST: recover upcoming renders
+    - cron: '47 3 * * *'  # 09:17 IST: recover upcoming renders
+    - cron: '47 7 * * *'  # 13:17 IST: recover upcoming renders
+    - cron: '47 11 * * *'  # 17:17 IST: recover upcoming renders
+    - cron: '40 1 * * *'  # 0830 IST: early container preparation
+    - cron: '40 5 * * *'  # 1230 IST: early container preparation
+    - cron: '40 9 * * *'  # 1630 IST: early container preparation
+    - cron: '40 13 * * *'  # 2030 IST: early container preparation
     - cron: '40 2 * * *'   # 08:10 IST -> 08:30
     - cron: '3 3 * * *'    # 08:33 IST backup
     - cron: '40 6 * * *'   # 12:10 IST -> 12:30
@@ -27,7 +35,7 @@ on:
           - extra
           - extra_relationship
 concurrency:
-  group: daily-reel-${{ (github.event.schedule == '30 18 * * *' || github.event.schedule == '53 18 * * *' || inputs.mode == 'prepare') && 'prep' || (github.event.schedule == '40 2 * * *' || github.event.schedule == '3 3 * * *') && '0830' || (github.event.schedule == '40 6 * * *' || github.event.schedule == '3 7 * * *') && '1230' || (github.event.schedule == '40 10 * * *' || github.event.schedule == '3 11 * * *') && '1630' || (github.event.schedule == '40 14 * * *' || github.event.schedule == '3 15 * * *') && '2030' || 'manual-legacy' }}
+  group: daily-reel-${{ (github.event.schedule == '30 18 * * *' || github.event.schedule == '53 18 * * *' || github.event.schedule == '47 22 * * *' || github.event.schedule == '47 3 * * *' || github.event.schedule == '47 7 * * *' || github.event.schedule == '47 11 * * *' || inputs.mode == 'prepare') && 'prep' || (github.event.schedule == '40 1 * * *' || github.event.schedule == '40 2 * * *' || github.event.schedule == '3 3 * * *') && '0830' || (github.event.schedule == '40 5 * * *' || github.event.schedule == '40 6 * * *' || github.event.schedule == '3 7 * * *') && '1230' || (github.event.schedule == '40 9 * * *' || github.event.schedule == '40 10 * * *' || github.event.schedule == '3 11 * * *') && '1630' || (github.event.schedule == '40 13 * * *' || github.event.schedule == '40 14 * * *' || github.event.schedule == '3 15 * * *') && '2030' || 'manual-legacy' }}
   cancel-in-progress: false
 permissions:
   contents: write
@@ -35,7 +43,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   build-and-post:
-    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.ref == 'refs/heads/main' && (github.run_attempt == 1 || inputs.mode == 'prepare' || github.event.schedule == '30 18 * * *' || github.event.schedule == '53 18 * * *' || github.event.schedule == '47 22 * * *' || github.event.schedule == '47 3 * * *' || github.event.schedule == '47 7 * * *' || github.event.schedule == '47 11 * * *')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

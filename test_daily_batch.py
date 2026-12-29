@@ -8,7 +8,7 @@ from unittest import TestCase, main
 from unittest.mock import patch, Mock
 
 from reel_growth import IST, SLOTS, target_for
-from daily_batch import resolve, PUBLISH_CRONS, prepared, plan
+from daily_batch import resolve, PUBLISH_CRONS, prepared, plan, future_slots, prepare
 
 class BatchTests(TestCase):
     def test_all_ist_times(self):
@@ -23,12 +23,22 @@ class BatchTests(TestCase):
     def test_batch_and_cutover(self):
         midnight = datetime(2026,12,29,0,0,tzinfo=IST)
         self.assertEqual(resolve("schedule","30 18 * * *","",midnight),("prepare","",None))
-        self.assertIsNone(resolve("schedule","30 18 * * *","",midnight.replace(hour=6)))
+        self.assertEqual(resolve("schedule","30 18 * * *","",midnight.replace(hour=6)),("prepare","",None))
+        self.assertEqual(resolve("workflow_dispatch","","prepare",midnight.replace(hour=13)),("prepare","",None))
+        self.assertIsNone(resolve("workflow_dispatch","","prepare",midnight.replace(hour=20,minute=30)))
         self.assertEqual(resolve("schedule","0 11 * * *","",midnight.replace(day=28,hour=16,minute=30))[0],"legacy")
         self.assertIsNone(resolve("schedule","0 11 * * *","",midnight.replace(hour=16,minute=30)))
         self.assertIsNone(resolve("schedule","40 2 * * *","",midnight.replace(hour=9)))
         self.assertEqual(resolve("workflow_dispatch","","scheduled",midnight.replace(hour=12,minute=10))[2],"2026-12-29-1230")
 
+    def test_future_only_recovery(self):
+        now = datetime(2026,12,29,13,0,tzinfo=IST)
+        self.assertEqual([label for label, _ in future_slots(now)], ["1630", "2030"])
+        self.assertEqual(resolve("schedule","47 7 * * *","",now),("prepare","",None))
+        self.assertEqual(resolve("schedule","40 9 * * *","",now.replace(hour=15,minute=10))[2],"2026-12-29-1630")
+        self.assertIsNone(resolve("workflow_dispatch","","scheduled",now.replace(hour=15,minute=10)))
+        self.assertIsNone(resolve("schedule","47 11 * * *","",now.replace(hour=21)))
+    
     def test_one_off_example(self):
         d = datetime(2026,12,28,15,10,tzinfo=IST)
         self.assertIsNone(resolve("schedule","45 9 28 12 *","",d))
