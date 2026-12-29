@@ -10,12 +10,18 @@ from reel_growth import IST, SLOTS, SLOT_DETAILS, SCHEDULES, EXAMPLE_CRON, targe
 from video_engine import validate_video
 
 CUTOVER = date(2026, 12, 29)
-BATCH_CRONS = {"30 18 * * *", "53 18 * * *"}
+BATCH_CRONS = {"30 18 * * *", "53 18 * * *", "47 22 * * *", "47 3 * * *", "47 7 * * *", "47 11 * * *"}
 TEST_DATE = date(2026, 12, 28)
 TEST_SLOT = "2026-12-28-relationship-test"
 EXAMPLE_CRONS = {EXAMPLE_CRON, "44 9 28 12 *"}
 LEGACY_CRONS = {"0 1 * * *", "23 1 * * *", "0 11 * * *", "23 11 * * *"}
 PUBLISH_CRONS = {k: v for k, v in SCHEDULES.items() if v[2] in SLOTS}
+
+def future_slots(now):
+    now = now.astimezone(IST)
+    return [(label, details) for label, details in SLOTS.items()
+            if now < now.replace(hour=details[0], minute=details[1], second=0, microsecond=0)]
+
 
 def resolve(event, cron, mode, now):
     """Only prepare today's videos; never publish outside the selected window."""
@@ -28,7 +34,7 @@ def resolve(event, cron, mode, now):
     if event == "workflow_dispatch" and mode in {"extra", "extra_relationship"}:
         return mode, "", None
     if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
-        return ("prepare", "", None) if now.date() >= CUTOVER and any(now < now.replace(hour=h, minute=m, second=0, microsecond=0) for h,m,_ in SLOTS.values()) else None
+        return ("prepare", "", None) if now.date() >= CUTOVER and future_slots(now) else None
     if event == "workflow_dispatch" and mode == "scheduled":
         candidates = LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS
     elif event == "schedule" and cron in SCHEDULES:
@@ -40,7 +46,7 @@ def resolve(event, cron, mode, now):
         legacy = candidate in LEGACY_CRONS
         if legacy != (now.date() < CUTOVER):
             continue
-        if -900 <= (target-now).total_seconds() <= (7200 if legacy else 1800):
+        if -900 <= (target-now).total_seconds() <= (7200 if legacy else (5400 if event == "schedule" else 1800)):
             return ("legacy" if legacy else "publish", candidate, slot)
     return None
 
@@ -77,10 +83,11 @@ def plan():
     if action == "publish" and not prepared(slot):
         raise RuntimeError(f"Missing validated midnight render for {slot}; no publication")
     if action == "prepare":
-        today = datetime.now(IST).date().isoformat()
-        if all(prepared(f"{today}-{label}") or receipt(f"{today}-{label}").exists()
-               for label in SLOTS):
-            print("All four slots already prepared/published.")
+        now = datetime.now(IST)
+        today = now.date().isoformat()
+        if all(prepared(f"{today}-{label}") or receipt(f"{today}-{label}").exists() or attempt(f"{today}-{label}").exists()
+               for label, _ in future_slots(now)):
+            print("All remaining slots already prepared/published/reserved.")
             return
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print(f"action={action}", file=out)
@@ -137,7 +144,9 @@ def prepare(test=False):
         slot = f"{today.isoformat()}-{label}"
         if datetime.now(IST).date() != today:
             raise RuntimeError("Batch crossed midnight; stop")
-        if not test and datetime.now(IST) >= datetime.now(IST).replace(hour=hour, minute=minute, second=0, microsecond=0):
+        now = datetime.now(IST)
+        deadline = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        if not test and now >= deadline:
             print(f"Missed slot; skip rendering: {slot}")
             continue
         if receipt(slot).exists() or attempt(slot).exists() or prepared(slot):
@@ -146,7 +155,8 @@ def prepare(test=False):
         try:
             env = dict(os.environ, REEL_CRON="", REEL_SLOT=slot, REEL_CONTENT=kind)
             # A new process per slot isolates all TTS, render and theme globals.
-            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=max(1,(datetime.now(IST).replace(hour=16,minute=10,second=0,microsecond=0)-datetime.now(IST)).total_seconds()) if test else 2400)
+            timeout = max(1, (now.replace(hour=16,minute=10,second=0,microsecond=0)-now).total_seconds()) if test else min(2400, max(1, (deadline-now).total_seconds()-120))
+            subprocess.run([sys.executable,"-u","generate.py"],env=env,check=True,timeout=timeout)
             data = json.loads(Path("latest_meta.json").read_text(encoding="utf-8"))
             if data.get("scheduled_slot") != slot or data.get("content_kind") != kind:
                 raise RuntimeError("Generated metadata mismatch")
