@@ -1,0 +1,44 @@
+{
+  "filename": "reel_a_calm_way_to_explai_1798529948.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "study",
+      "study",
+      "study",
+      "study",
+      "study",
+      "cafe",
+      "study"
+    ],
+    "palette_id": "rose",
+    "character_hashes": [
+      "2039ba15b57f95e8fd4a7d8c",
+      "0ea0c2b7090ac223798a344f"
+    ],
+    "layout_pattern": [
+      "study:split_screen:split_chat",
+      "study:wide:dashed",
+      "study:half_body:sticky",
+      "study:split_screen:split_chat",
+      "study:split_screen:sticky",
+      "cafe:split_screen:sticky",
+      "study:over_shoulder:notification"
+    ]
+  },
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-29-2030",
+  "content_kind": "psychology",
+  "script_source": "gemini",
+  "caption": "Sanda podama, unga thevaiya epdi calm-ah puriya vekkalam? Practical communication tips in Tamil. #psychology #tamil #relationships #communication #mentalhealth #calm",
+  "title": "Calm Communication",
+  "topic": "A calm way to explain what you need",
+  "bucket": "psychology",
+  "day": 16,
+  "release_tag": "reel-2026-12-29",
+  "media_sha256": "7d2e2987004cb2d2612967b5e687cd66d4a719b37bd9bd0ea5255f2fd4d30b09"
+}

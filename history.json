@@ -1,5 +1,5 @@
 {
-  "day": 16,
+  "day": 17,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -16,7 +16,8 @@
     "[bug] Z-Index 9999 Not Working?",
     "[relationship] Calm Communication",
     "[relationship] Late Reply Anxiety? Handle it Calmly.",
-    "[interview] PUT vs PATCH Interview Guide"
+    "[interview] PUT vs PATCH Interview Guide",
+    "[psychology] Calm Communication"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -25,9 +26,10 @@
     "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap",
     "Discussing a misunderstanding calmly",
     "How to handle a late reply without assumptions",
-    "REST API-la PUT vs PATCH — interviewers kekkura favourite difference"
+    "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
+    "A calm way to explain what you need"
   ],
-  "last_bucket": "interview",
+  "last_bucket": "psychology",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -377,6 +379,31 @@
         "balcony:wide:solid"
       ]
     },
-    null
+    null,
+    {
+      "setting_ids": [
+        "study",
+        "study",
+        "study",
+        "study",
+        "study",
+        "cafe",
+        "study"
+      ],
+      "palette_id": "rose",
+      "character_hashes": [
+        "2039ba15b57f95e8fd4a7d8c",
+        "0ea0c2b7090ac223798a344f"
+      ],
+      "layout_pattern": [
+        "study:split_screen:split_chat",
+        "study:wide:dashed",
+        "study:half_body:sticky",
+        "study:split_screen:split_chat",
+        "study:split_screen:sticky",
+        "cafe:split_screen:sticky",
+        "study:over_shoulder:notification"
+      ]
+    }
   ]
 }

@@ -1,18 +1,42 @@
 {
-  "filename": "reel_rest_api_la_put_vs_p_1798529497.mp4",
-  "visual_signature": null,
+  "filename": "reel_a_calm_way_to_explai_1798529948.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "study",
+      "study",
+      "study",
+      "study",
+      "study",
+      "cafe",
+      "study"
+    ],
+    "palette_id": "rose",
+    "character_hashes": [
+      "2039ba15b57f95e8fd4a7d8c",
+      "0ea0c2b7090ac223798a344f"
+    ],
+    "layout_pattern": [
+      "study:split_screen:split_chat",
+      "study:wide:dashed",
+      "study:half_body:sticky",
+      "study:split_screen:split_chat",
+      "study:split_screen:sticky",
+      "cafe:split_screen:sticky",
+      "study:over_shoulder:notification"
+    ]
+  },
   "presenter": {
-    "presenter": "blender",
-    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+    "presenter": "off",
+    "lip_sync": "none"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-29-1630",
-  "content_kind": "tech",
+  "scheduled_slot": "2026-12-29-2030",
+  "content_kind": "psychology",
   "script_source": "gemini",
-  "caption": "PUT vs PATCH: Interviewer-oda favorite question idhu thaan! 🤯\n\n- PUT replaces the whole resource (Motha object-um replace aagum).\n- PATCH updates only specific fields (Specific data mattum update aagum).\n- PATCH saves bandwidth, PUT is idempotent by nature.\n\nSave this before your next interview or deploy!\n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nProfile update-kku neenga edha choose pannuveenga?\n\n#codingtamil #webdevelopment #restapi #fullstackdeveloper #techinterview #tamiltech",
-  "title": "PUT vs PATCH Interview Guide",
-  "topic": "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
-  "bucket": "interview",
-  "day": 15
+  "caption": "Sanda podama, unga thevaiya epdi calm-ah puriya vekkalam? Practical communication tips in Tamil. #psychology #tamil #relationships #communication #mentalhealth #calm",
+  "title": "Calm Communication",
+  "topic": "A calm way to explain what you need",
+  "bucket": "psychology",
+  "day": 16
 }
