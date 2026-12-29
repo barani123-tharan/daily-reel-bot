@@ -28,7 +28,7 @@ def resolve(event, cron, mode, now):
     if event == "workflow_dispatch" and mode in {"extra", "extra_relationship"}:
         return mode, "", None
     if event == "workflow_dispatch" and mode == "prepare" or event == "schedule" and cron in BATCH_CRONS:
-        return ("prepare", "", None) if now.date() >= CUTOVER and now.hour < 6 else None
+        return ("prepare", "", None) if now.date() >= CUTOVER and any(now < now.replace(hour=h, minute=m, second=0, microsecond=0) for h,m,_ in SLOTS.values()) else None
     if event == "workflow_dispatch" and mode == "scheduled":
         candidates = LEGACY_CRONS if now.date() < CUTOVER else PUBLISH_CRONS
     elif event == "schedule" and cron in SCHEDULES:
@@ -130,13 +130,16 @@ def prepare(test=False):
     if test:
         if today != TEST_DATE or datetime.now(IST).hour >= 16:
             raise RuntimeError("One-time test preparation outside authorized window")
-    elif today < CUTOVER or datetime.now(IST).hour >= 6:
-        raise RuntimeError("Preparation outside the midnight batch window")
+    elif today < CUTOVER:
+        raise RuntimeError("Preparation before cutover")
     failed = []
     for label, (hour, minute, kind) in ({"relationship-test": (0,0,"relationship")} if test else SLOTS).items():
         slot = f"{today.isoformat()}-{label}"
         if datetime.now(IST).date() != today:
             raise RuntimeError("Batch crossed midnight; stop")
+        if not test and datetime.now(IST) >= datetime.now(IST).replace(hour=hour, minute=minute, second=0, microsecond=0):
+            print(f"Missed slot; skip rendering: {slot}")
+            continue
         if receipt(slot).exists() or attempt(slot).exists() or prepared(slot):
             print(f"Already prepared or reserved: {slot}")
             continue
