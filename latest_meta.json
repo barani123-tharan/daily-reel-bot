@@ -1,44 +1,18 @@
 {
-  "filename": "reel_how_to_handle_a_late_1798469345.mp4",
-  "visual_signature": {
-    "setting_ids": [
-      "phone_split",
-      "bedroom",
-      "office",
-      "phone_split",
-      "cafe",
-      "phone_split",
-      "balcony"
-    ],
-    "palette_id": "slate",
-    "character_hashes": [
-      "f8bc137a3b9e2ce09d8fafa4",
-      "5ba913f2a31ea7890edd2f47"
-    ],
-    "layout_pattern": [
-      "phone_split:half_body:dashed",
-      "bedroom:wide:sticky",
-      "office:full_body:dashed",
-      "phone_split:close_up:sticky",
-      "cafe:half_body:split_chat",
-      "phone_split:close_up:split_chat",
-      "balcony:wide:solid"
-    ]
-  },
+  "filename": "reel_rest_api_la_put_vs_p_1798529497.mp4",
+  "visual_signature": null,
   "presenter": {
-    "presenter": "off",
-    "lip_sync": "none"
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": null,
-  "content_kind": "relationship",
+  "scheduled_slot": "2026-12-29-1630",
+  "content_kind": "tech",
   "script_source": "gemini",
-  "caption": "Partner kitta irundhu reply vara late aagudhaa? Pala assumptions panni kova padama, idhai try panni paarunga. Healthier communication is the key. #TamilRelationships #CommunicationTips #LateReply #HealthyBonding #TamilCouple #MentalPeace",
-  "title": "Late Reply Anxiety? Handle it Calmly.",
-  "topic": "How to handle a late reply without assumptions",
-  "bucket": "relationship",
-  "day": 14,
-  "release_tag": "reel-manual-52318650282",
-  "media_sha256": "3912dd45fd0cafca479207021777f978e39f0d04c9689942a87049c7ebf79438"
+  "caption": "PUT vs PATCH: Interviewer-oda favorite question idhu thaan! 🤯\n\n- PUT replaces the whole resource (Motha object-um replace aagum).\n- PATCH updates only specific fields (Specific data mattum update aagum).\n- PATCH saves bandwidth, PUT is idempotent by nature.\n\nSave this before your next interview or deploy!\n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nProfile update-kku neenga edha choose pannuveenga?\n\n#codingtamil #webdevelopment #restapi #fullstackdeveloper #techinterview #tamiltech",
+  "title": "PUT vs PATCH Interview Guide",
+  "topic": "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
+  "bucket": "interview",
+  "day": 15
 }

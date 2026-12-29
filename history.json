@@ -1,5 +1,5 @@
 {
-  "day": 15,
+  "day": 16,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -15,7 +15,8 @@
     "[interview] Spread Operator Interview Trap",
     "[bug] Z-Index 9999 Not Working?",
     "[relationship] Calm Communication",
-    "[relationship] Late Reply Anxiety? Handle it Calmly."
+    "[relationship] Late Reply Anxiety? Handle it Calmly.",
+    "[interview] PUT vs PATCH Interview Guide"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -23,9 +24,10 @@
     "Shallow Copy vs Deep Copy — `{...obj}` Nested object-ah yen maatrum?",
     "CSS `z-index: 9999` pottum popup pinnaadi pogudhaa? Stacking context trap",
     "Discussing a misunderstanding calmly",
-    "How to handle a late reply without assumptions"
+    "How to handle a late reply without assumptions",
+    "REST API-la PUT vs PATCH — interviewers kekkura favourite difference"
   ],
-  "last_bucket": "relationship",
+  "last_bucket": "interview",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -186,6 +188,166 @@
         }
       ],
       "avg_views": 0
+    },
+    {
+      "checked_at": "2026-12-29 07:29 UTC",
+      "latest": {
+        "id": "18132182308913951",
+        "insights_available": false,
+        "timestamp": "2026-12-28T14:51:16+0000",
+        "title_hint": "Partner kitta irundhu reply vara late aagudhaa? Pala assumptions panni",
+        "views": null,
+        "reach": null,
+        "likes": null,
+        "comments": null,
+        "saved": null,
+        "shares": null,
+        "avg_watch_sec": null,
+        "skip_rate_3s": null
+      },
+      "reels": [
+        {
+          "id": "18132182308913951",
+          "insights_available": false,
+          "timestamp": "2026-12-28T14:51:16+0000",
+          "title_hint": "Partner kitta irundhu reply vara late aagudhaa? Pala assumptions panni",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "17964882609276880",
+          "insights_available": false,
+          "timestamp": "2026-12-28T09:59:57+0000",
+          "title_hint": "Puridhal illaadha idathil dhaan sandai varum. Adhai eppadi porumaiya p",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18124737751998308",
+          "insights_available": false,
+          "timestamp": "2026-12-28T04:33:44+0000",
+          "title_hint": "Z-index: 9999 pottum Popup hide aagudha? 🤯",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18665993278052894",
+          "insights_available": false,
+          "timestamp": "2026-12-27T18:07:19+0000",
+          "title_hint": "Spread operator {...obj} unga data-va thiruda pogudha? 😱",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "17980172190192129",
+          "insights_available": false,
+          "timestamp": "2026-12-27T17:58:19+0000",
+          "title_hint": "DB query slow-ஆ இருக்கா? Indexing தெரியாம கோட் பண்ணாதீங்க! 🛑",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18129464287901908",
+          "insights_available": false,
+          "timestamp": "2026-12-27T10:10:43+0000",
+          "title_hint": "Devs, 401 ungalukku enna theriyum nu ninaikireenga? Let's clear this c",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18123438815608639",
+          "insights_available": false,
+          "timestamp": "2026-12-26T16:48:30+0000",
+          "title_hint": "IRCTC Tatkal-la orae seat rendu perukku book aagama epdi thadukuranga?",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18122325968039765",
+          "insights_available": false,
+          "timestamp": "2026-12-26T16:03:56+0000",
+          "title_hint": "Innuma array-ku for loop use panreenga? 🤯 Use Map, Filter, Reduce like",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18153495964564764",
+          "insights_available": false,
+          "timestamp": "2026-12-25T19:14:52+0000",
+          "title_hint": "Day 07: Functions are your best friends in coding! 💻 Stop repeating yo",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18111682348986370",
+          "insights_available": false,
+          "timestamp": "2026-12-24T19:57:07+0000",
+          "title_hint": "Struggling with repetitive code? 😫 Day 06 is here to save your fingers",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        }
+      ],
+      "avg_views": 0
     }
   ],
   "used_trend_urls": [],
@@ -214,6 +376,7 @@
         "phone_split:close_up:split_chat",
         "balcony:wide:solid"
       ]
-    }
+    },
+    null
   ]
 }

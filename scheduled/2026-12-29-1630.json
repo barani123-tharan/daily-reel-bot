@@ -1,0 +1,20 @@
+{
+  "filename": "reel_rest_api_la_put_vs_p_1798529497.mp4",
+  "visual_signature": null,
+  "presenter": {
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-29-1630",
+  "content_kind": "tech",
+  "script_source": "gemini",
+  "caption": "PUT vs PATCH: Interviewer-oda favorite question idhu thaan! 🤯\n\n- PUT replaces the whole resource (Motha object-um replace aagum).\n- PATCH updates only specific fields (Specific data mattum update aagum).\n- PATCH saves bandwidth, PUT is idempotent by nature.\n\nSave this before your next interview or deploy!\n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nProfile update-kku neenga edha choose pannuveenga?\n\n#codingtamil #webdevelopment #restapi #fullstackdeveloper #techinterview #tamiltech",
+  "title": "PUT vs PATCH Interview Guide",
+  "topic": "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
+  "bucket": "interview",
+  "day": 15,
+  "release_tag": "reel-2026-12-29",
+  "media_sha256": "75f2f5a0d8f6b98839655fa513d71f0c6665176185246d944520b009f22db5ea"
+}
