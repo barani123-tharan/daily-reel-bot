@@ -1,0 +1,44 @@
+{
+  "filename": "reel_expressing_appreciat_1798570737.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "metro",
+      "metaphor",
+      "kitchen",
+      "balcony",
+      "bedroom",
+      "study",
+      "phone_split"
+    ],
+    "palette_id": "indigo",
+    "character_hashes": [
+      "a9694db32a324e6148049cea",
+      "f3c8065a0090bcbaaac64c7a"
+    ],
+    "layout_pattern": [
+      "metro:profile:split_chat",
+      "metaphor:half_body:solid",
+      "kitchen:wide:solid",
+      "balcony:over_shoulder:notification",
+      "bedroom:full_body:dashed",
+      "study:close_up:notification",
+      "phone_split:half_body:notification"
+    ]
+  },
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-30-1230",
+  "content_kind": "relationship",
+  "script_source": "gemini",
+  "caption": "Chinna chinna anbu dhaan uravugalai azhagaakkum. Neenga unga partner-oda small efforts-ah appreciate panreengala? 💖\n\n#relationshipgoals #appreciation #tamilvibe #smallgestures #love #healthycommunication",
+  "title": "Small Gestures, Big Love",
+  "topic": "Expressing appreciation for small gestures",
+  "bucket": "relationship",
+  "day": 19,
+  "release_tag": "reel-2026-12-30",
+  "media_sha256": "1c85d575fc73e5768bf0eac03ae198040f61e3ed2f81ea9b69eb453261d9473f"
+}

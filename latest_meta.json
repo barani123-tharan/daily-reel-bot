@@ -1,18 +1,42 @@
 {
-  "filename": "reel_javascript_la_0_1_0__1798570328.mp4",
-  "visual_signature": null,
+  "filename": "reel_expressing_appreciat_1798570737.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "metro",
+      "metaphor",
+      "kitchen",
+      "balcony",
+      "bedroom",
+      "study",
+      "phone_split"
+    ],
+    "palette_id": "indigo",
+    "character_hashes": [
+      "a9694db32a324e6148049cea",
+      "f3c8065a0090bcbaaac64c7a"
+    ],
+    "layout_pattern": [
+      "metro:profile:split_chat",
+      "metaphor:half_body:solid",
+      "kitchen:wide:solid",
+      "balcony:over_shoulder:notification",
+      "bedroom:full_body:dashed",
+      "study:close_up:notification",
+      "phone_split:half_body:notification"
+    ]
+  },
   "presenter": {
-    "presenter": "blender",
-    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+    "presenter": "off",
+    "lip_sync": "none"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-30-0830",
-  "content_kind": "tech",
+  "scheduled_slot": "2026-12-30-1230",
+  "content_kind": "relationship",
   "script_source": "gemini",
-  "caption": "Why 0.1 + 0.2 !== 0.3 in JavaScript! 🤯\n\nEver wondered why your code fails this simple math? Here is why it happens:\n✅ Binary storage limits create precision errors\n✅ 0.1 + 0.2 actually equals 0.30000000000000004\n✅ Use toFixed() or integer math to fix it\n\nSave this before your next interview or production deploy!\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nNeenga indha bug-ah face panni irukeengala? 👇\n\n#javascript #codingtips #webdevelopment #tamiltech #softwareengineering #interviewtips",
-  "title": "JS-la 0.1 + 0.2 False?",
-  "topic": "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!",
-  "bucket": "interview",
-  "day": 18
+  "caption": "Chinna chinna anbu dhaan uravugalai azhagaakkum. Neenga unga partner-oda small efforts-ah appreciate panreengala? 💖\n\n#relationshipgoals #appreciation #tamilvibe #smallgestures #love #healthycommunication",
+  "title": "Small Gestures, Big Love",
+  "topic": "Expressing appreciation for small gestures",
+  "bucket": "relationship",
+  "day": 19
 }

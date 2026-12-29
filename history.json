@@ -1,5 +1,5 @@
 {
-  "day": 19,
+  "day": 20,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -19,7 +19,8 @@
     "[interview] PUT vs PATCH Interview Guide",
     "[psychology] Calm Communication",
     "[relationship] Kind Ways to Say I Miss You",
-    "[interview] JS-la 0.1 + 0.2 False?"
+    "[interview] JS-la 0.1 + 0.2 False?",
+    "[relationship] Small Gestures, Big Love"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -31,9 +32,10 @@
     "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
     "A calm way to explain what you need",
     "A kind way to say you miss someone",
-    "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!"
+    "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!",
+    "Expressing appreciation for small gestures"
   ],
-  "last_bucket": "interview",
+  "last_bucket": "relationship",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -594,6 +596,31 @@
         "rooftop:wide:dashed"
       ]
     },
-    null
+    null,
+    {
+      "setting_ids": [
+        "metro",
+        "metaphor",
+        "kitchen",
+        "balcony",
+        "bedroom",
+        "study",
+        "phone_split"
+      ],
+      "palette_id": "indigo",
+      "character_hashes": [
+        "a9694db32a324e6148049cea",
+        "f3c8065a0090bcbaaac64c7a"
+      ],
+      "layout_pattern": [
+        "metro:profile:split_chat",
+        "metaphor:half_body:solid",
+        "kitchen:wide:solid",
+        "balcony:over_shoulder:notification",
+        "bedroom:full_body:dashed",
+        "study:close_up:notification",
+        "phone_split:half_body:notification"
+      ]
+    }
   ]
 }
