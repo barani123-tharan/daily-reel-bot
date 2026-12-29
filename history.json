@@ -1,5 +1,5 @@
 {
-  "day": 17,
+  "day": 18,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -17,7 +17,8 @@
     "[relationship] Calm Communication",
     "[relationship] Late Reply Anxiety? Handle it Calmly.",
     "[interview] PUT vs PATCH Interview Guide",
-    "[psychology] Calm Communication"
+    "[psychology] Calm Communication",
+    "[relationship] Kind Ways to Say I Miss You"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -27,9 +28,10 @@
     "Discussing a misunderstanding calmly",
     "How to handle a late reply without assumptions",
     "REST API-la PUT vs PATCH — interviewers kekkura favourite difference",
-    "A calm way to explain what you need"
+    "A calm way to explain what you need",
+    "A kind way to say you miss someone"
   ],
-  "last_bucket": "psychology",
+  "last_bucket": "relationship",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -403,6 +405,31 @@
         "study:split_screen:sticky",
         "cafe:split_screen:sticky",
         "study:over_shoulder:notification"
+      ]
+    },
+    {
+      "setting_ids": [
+        "park",
+        "balcony",
+        "cafe",
+        "park",
+        "study",
+        "metro",
+        "rooftop"
+      ],
+      "palette_id": "forest",
+      "character_hashes": [
+        "a38bf5a1f164fd0c2f646cf2",
+        "de55fa5961d12006c2a632f5"
+      ],
+      "layout_pattern": [
+        "park:full_body:typing",
+        "balcony:over_shoulder:notification",
+        "cafe:wide:typing",
+        "park:full_body:split_chat",
+        "study:split_screen:typing",
+        "metro:over_shoulder:typing",
+        "rooftop:wide:dashed"
       ]
     }
   ]

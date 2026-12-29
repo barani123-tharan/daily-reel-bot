@@ -1,28 +1,28 @@
 {
-  "filename": "reel_a_calm_way_to_explai_1798529948.mp4",
+  "filename": "reel_a_kind_way_to_say_yo_1798530144.mp4",
   "visual_signature": {
     "setting_ids": [
-      "study",
-      "study",
-      "study",
-      "study",
-      "study",
+      "park",
+      "balcony",
       "cafe",
-      "study"
+      "park",
+      "study",
+      "metro",
+      "rooftop"
     ],
-    "palette_id": "rose",
+    "palette_id": "forest",
     "character_hashes": [
-      "2039ba15b57f95e8fd4a7d8c",
-      "0ea0c2b7090ac223798a344f"
+      "a38bf5a1f164fd0c2f646cf2",
+      "de55fa5961d12006c2a632f5"
     ],
     "layout_pattern": [
-      "study:split_screen:split_chat",
-      "study:wide:dashed",
-      "study:half_body:sticky",
-      "study:split_screen:split_chat",
-      "study:split_screen:sticky",
-      "cafe:split_screen:sticky",
-      "study:over_shoulder:notification"
+      "park:full_body:typing",
+      "balcony:over_shoulder:notification",
+      "cafe:wide:typing",
+      "park:full_body:split_chat",
+      "study:split_screen:typing",
+      "metro:over_shoulder:typing",
+      "rooftop:wide:dashed"
     ]
   },
   "presenter": {
@@ -31,12 +31,14 @@
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-29-2030",
-  "content_kind": "psychology",
+  "scheduled_slot": null,
+  "content_kind": "relationship",
   "script_source": "gemini",
-  "caption": "Sanda podama, unga thevaiya epdi calm-ah puriya vekkalam? Practical communication tips in Tamil. #psychology #tamil #relationships #communication #mentalhealth #calm",
-  "title": "Calm Communication",
-  "topic": "A calm way to explain what you need",
-  "bucket": "psychology",
-  "day": 16
+  "caption": "உறவுகளில் இடைவெளி வரும்போது அன்பை வெளிப்படுத்த சரியான வார்த்தைகள் அவசியம். Here is how to say I miss you kindly. #relationshipgoals #healthycommunication #tamillove #missingyou #emotionalintelligence #anbu",
+  "title": "Kind Ways to Say I Miss You",
+  "topic": "A kind way to say you miss someone",
+  "bucket": "relationship",
+  "day": 17,
+  "release_tag": "reel-manual-52474765702",
+  "media_sha256": "376485efb967c34cac9da0414caafc56764037686c9d564b22219cf6ee8c8180"
 }
