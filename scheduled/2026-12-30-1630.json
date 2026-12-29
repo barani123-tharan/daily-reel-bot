@@ -1,0 +1,20 @@
+{
+  "filename": "reel_promise_vs_async_awa_1798570885.mp4",
+  "visual_signature": null,
+  "presenter": {
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-30-1630",
+  "content_kind": "tech",
+  "script_source": "gemini",
+  "caption": "Stop making your JavaScript apps slow! 🛑\n\nWaiting for independent API calls one by one is a huge performance killer. Use Promise.all to fetch data in parallel!\n\n✅ Avoid the Waterfall effect\n✅ Reduce total loading time\n✅ Handle multiple requests together\n\nSave this for your next project or interview prep! \n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nWhich one do you prefer: .then() or Async/Await? Comment below!\n\n#tamilcoding #javascript #webdev #codingtamil #frontend #softwareengineer",
+  "title": "Stop Waiting for Promises",
+  "topic": "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`",
+  "bucket": "interview",
+  "day": 20,
+  "release_tag": "reel-2026-12-30",
+  "media_sha256": "4790da089eab9f2ba992d68b6dcc87b3c30b837928c8aabfe108364f4e67e738"
+}
