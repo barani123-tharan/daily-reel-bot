@@ -1,5 +1,5 @@
 {
-  "day": 21,
+  "day": 22,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -21,7 +21,8 @@
     "[relationship] Kind Ways to Say I Miss You",
     "[interview] JS-la 0.1 + 0.2 False?",
     "[relationship] Small Gestures, Big Love",
-    "[interview] Stop Waiting for Promises"
+    "[interview] Stop Waiting for Promises",
+    "[psychology] Don't Overthink Late Replies"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -35,9 +36,10 @@
     "A kind way to say you miss someone",
     "JavaScript-la `0.1 + 0.2 === 0.3` yen FALSE? Interview shocker!",
     "Expressing appreciation for small gestures",
-    "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`"
+    "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`",
+    "Why a late reply can have many explanations"
   ],
-  "last_bucket": "interview",
+  "last_bucket": "psychology",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -784,6 +786,31 @@
         "phone_split:half_body:notification"
       ]
     },
-    null
+    null,
+    {
+      "setting_ids": [
+        "bedroom",
+        "bedroom",
+        "bedroom",
+        "metro",
+        "bedroom",
+        "bedroom",
+        "bedroom"
+      ],
+      "palette_id": "ocean",
+      "character_hashes": [
+        "7b19ee1b5d5a306f90fe67cb",
+        "98397cf4769ec069718816ef"
+      ],
+      "layout_pattern": [
+        "bedroom:close_up:sticky",
+        "bedroom:full_body:split_chat",
+        "bedroom:half_body:split_chat",
+        "metro:close_up:sticky",
+        "bedroom:half_body:sticky",
+        "bedroom:profile:split_chat",
+        "bedroom:full_body:solid"
+      ]
+    }
   ]
 }

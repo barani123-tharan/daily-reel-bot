@@ -1,0 +1,44 @@
+{
+  "filename": "reel_why_a_late_reply_can_1798571264.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "bedroom",
+      "bedroom",
+      "bedroom",
+      "metro",
+      "bedroom",
+      "bedroom",
+      "bedroom"
+    ],
+    "palette_id": "ocean",
+    "character_hashes": [
+      "7b19ee1b5d5a306f90fe67cb",
+      "98397cf4769ec069718816ef"
+    ],
+    "layout_pattern": [
+      "bedroom:close_up:sticky",
+      "bedroom:full_body:split_chat",
+      "bedroom:half_body:split_chat",
+      "metro:close_up:sticky",
+      "bedroom:half_body:sticky",
+      "bedroom:profile:split_chat",
+      "bedroom:full_body:solid"
+    ]
+  },
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-30-2030",
+  "content_kind": "psychology",
+  "script_source": "gemini",
+  "caption": "Late replies-ah personal-ah eduthukaadhainga. Everyone has a different pace. 💙\n\n#TamilPsychology #RelationshipAdvice #CommunicationSkills #MentalHealthTamil #SelfCareIndia #HealthyMind",
+  "title": "Don't Overthink Late Replies",
+  "topic": "Why a late reply can have many explanations",
+  "bucket": "psychology",
+  "day": 21,
+  "release_tag": "reel-2026-12-30",
+  "media_sha256": "b9b8f416dafe33d45ef8c1ef8099371dd206d6d3dfc5cedc2718158e5ff5fcc6"
+}

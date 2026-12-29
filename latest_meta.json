@@ -1,18 +1,42 @@
 {
-  "filename": "reel_promise_vs_async_awa_1798570885.mp4",
-  "visual_signature": null,
+  "filename": "reel_why_a_late_reply_can_1798571264.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "bedroom",
+      "bedroom",
+      "bedroom",
+      "metro",
+      "bedroom",
+      "bedroom",
+      "bedroom"
+    ],
+    "palette_id": "ocean",
+    "character_hashes": [
+      "7b19ee1b5d5a306f90fe67cb",
+      "98397cf4769ec069718816ef"
+    ],
+    "layout_pattern": [
+      "bedroom:close_up:sticky",
+      "bedroom:full_body:split_chat",
+      "bedroom:half_body:split_chat",
+      "metro:close_up:sticky",
+      "bedroom:half_body:sticky",
+      "bedroom:profile:split_chat",
+      "bedroom:full_body:solid"
+    ]
+  },
   "presenter": {
-    "presenter": "blender",
-    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+    "presenter": "off",
+    "lip_sync": "none"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-30-1630",
-  "content_kind": "tech",
+  "scheduled_slot": "2026-12-30-2030",
+  "content_kind": "psychology",
   "script_source": "gemini",
-  "caption": "Stop making your JavaScript apps slow! 🛑\n\nWaiting for independent API calls one by one is a huge performance killer. Use Promise.all to fetch data in parallel!\n\n✅ Avoid the Waterfall effect\n✅ Reduce total loading time\n✅ Handle multiple requests together\n\nSave this for your next project or interview prep! \n\nIndha maadhiri daily 1 real dev secret-ku follow pannunga.\n\nWhich one do you prefer: .then() or Async/Await? Comment below!\n\n#tamilcoding #javascript #webdev #codingtamil #frontend #softwareengineer",
-  "title": "Stop Waiting for Promises",
-  "topic": "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`",
-  "bucket": "interview",
-  "day": 20
+  "caption": "Late replies-ah personal-ah eduthukaadhainga. Everyone has a different pace. 💙\n\n#TamilPsychology #RelationshipAdvice #CommunicationSkills #MentalHealthTamil #SelfCareIndia #HealthyMind",
+  "title": "Don't Overthink Late Replies",
+  "topic": "Why a late reply can have many explanations",
+  "bucket": "psychology",
+  "day": 21
 }
