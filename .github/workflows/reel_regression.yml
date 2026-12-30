@@ -7,6 +7,8 @@ on:
       - 'publish.py'
       - 'generate.py'
       - 'relationship.py'
+      - 'reel_rules.py'
+      - 'test_reel_rules.py'
       - 'character_factory.py'
       - 'plan_slot.py'
       - 'requirements.txt'
@@ -24,6 +26,8 @@ on:
       - 'publish.py'
       - 'generate.py'
       - 'relationship.py'
+      - 'reel_rules.py'
+      - 'test_reel_rules.py'
       - 'character_factory.py'
       - 'plan_slot.py'
       - 'requirements.txt'
@@ -53,5 +57,14 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
+      - name: Locate Chrome for video tests
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            python -m playwright install chromium
+          fi
       - name: Verify Gemini calls and publishing safeguards offline
-        run: python -m unittest -v test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard
+        env:
+          REEL_RENDER_TEST: '1'
+        run: python -m unittest -v test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard test_reel_rules

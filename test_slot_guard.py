@@ -1,6 +1,7 @@
 """Offline publication and backup tests. No Instagram, Git or credentials required."""
 from contextlib import chdir
 from datetime import datetime, timedelta
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -39,6 +40,10 @@ class SlotTests(TestCase):
         self.ambiguous = False
         self.enterContext(patch("publish.api", side_effect=self.api))
         self.meta = {"filename": "reel_test.mp4", "caption": "New reel", "scheduled_slot": self.slot}
+        self.meta["edit_checks"] = dict(version=1, sha256=hashlib.sha256(b"mock").hexdigest(),
+            caption_sha256=hashlib.sha256(self.meta["caption"].encode()).hexdigest(), action="save",
+            hook="Which bug?", payoff="Fix the query", longest_beat_cs=210, caption_events=38,
+            first_caption_cs=0, caption_end_cs=5900, mono_db=-16)
         Path("latest_meta.json").write_text(json.dumps(self.meta))
         Path(self.meta["filename"]).write_bytes(b"mock")
         os.environ["REEL_CRON"] = "0 1 * * *"
@@ -69,6 +74,15 @@ class SlotTests(TestCase):
         if path == "published":
             return {"permalink": "https://example.org/reel", "timestamp": self.now.isoformat()}
         raise AssertionError(path)
+
+    def test_invalid_edit_fails_before_upload_or_publish(self):
+        Path(self.meta["filename"]).write_bytes(b"changed")
+        with patch("publish.api") as api, patch("publish.wait_for_pages") as upload:
+            with self.assertRaisesRegex(ValueError,"pre-publication"):
+                self.pub.main()
+            api.assert_not_called()
+            upload.assert_not_called()
+        self.assertEqual(self.posts, [])
 
     def test_on_time_and_backup_skips(self):
         target = self.now + timedelta(hours=2)

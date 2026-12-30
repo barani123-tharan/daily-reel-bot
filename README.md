@@ -47,7 +47,7 @@ Four original Tamil Reels per day, starting 29 December 2026.
   unknown, not as observed zero. No guarantee of viral reach.
 - **Hook:** first two seconds are designed to be accessible, compelling,
   truthful and visual. Tamil voice with natural English tech terms, readable
-  Tanglish subtitles, practical examples, and a simple question.
+  short subtitles, practical examples and one closing action.
 - **3D:** Blender original presenter; free offline Rhubarb phonetic mouth cues
   (language independent, not certified perfectly accurate for Tamil). Set
   `REEL_3D_PRESENTER=off` to opt out or `REEL_LOCAL_VISEMES=energy` to use the
@@ -77,7 +77,7 @@ returned by Gemini. Discovery requests are excluded. Missing usage data,
 including a request that timed out, may still be billable. The limits reset
 for each new process, including recovery runs. They do not cap charges.
 
-Run `python -m unittest -q test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard`
+Run `python -m unittest -q test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard test_reel_rules`
 to check request handling, narration,
 and the publishing safeguards offline. Gemini and Instagram are simulated.
 
@@ -89,3 +89,18 @@ mocks Instagram, Git, video validation and time. It never publishes.
 
 ### Release retention (operator controlled)
 New scheduled and manual media are Release assets, not Git commits. Keep assets at least 14 days after verified publication; retain all assets with missing receipts, unresolved attempts, or future scheduled metadata. Review `gh release list` and each asset against scheduled metadata and receipts before deleting an individual asset with `gh release delete-asset TAG FILE`. Never delete receipts, history, or tags blindly. No automatic deletion is enabled. Existing Git blobs are not rewritten. Public unauthenticated asset access must be verified before enabling publishing. Independent concurrency lanes avoid cross-slot cancellation; Git conflicts fail closed and require review. Manual scheduled dispatch can overlap a cron lane, so the persisted attempt reservation remains essential.
+
+
+## Seven editing rules for every new Reel
+
+1. Change the caption or its one highlighted word at least every 2.5 seconds. Check the encoded picture for freezes lasting three seconds.
+2. Open directly on the problem. Request the subject in the first spoken words and start the captions at frame zero. Strip common greetings.
+3. Hint at the final answer at the start. Reserve scene six for the exact fix or line of dialogue.
+4. Show 2–5 words at a time above the Instagram controls. Use the same timed subtitles in both renderers. Timing follows scene and pause estimates.
+5. Remove common Tamil and English fillers and shorten interior silences of 450 ms or more to about 180 ms before fitting the narration.
+6. Normalize the continuous voice track, soften effects and lower any music during speech. Check mono levels and pauses.
+7. End with one action. Tech asks for a save, relationships ask for a comment and everyday behaviour asks for a follow. Reject competing engagement requests in the script and remove promotional lines from the post copy.
+
+The publisher verifies the video and caption against the stored edit report before contacting Instagram. Two specific pre-rendered files from December 30 retain their original release checks. The four daily times stay unchanged.
+
+CI renders a 59-second story and a short tech example with synthetic test tones. To run those tests locally, install Chromium for Playwright and set `REEL_RENDER_TEST=1`. No Instagram or Gemini credentials are needed. The automated checks cannot judge how compelling a hook is or replace listening on an actual phone.

@@ -169,8 +169,8 @@ class UsageTests(TestCase):
         for name, result in {
             "presenter_mode": "off", "load_state": {}, "save_state": None,
             "fetch_recent_reels_analytics": ("", {}), "live_signals": [],
-            "align_scenes_to_audio": [], "render_all_assets": [],
-            "assemble_final_reel": None, "add_presenter": None,
+            "render_all_assets": [{} for _ in range(7)], "render_scene_clip": "mock.mp4",
+            "add_presenter": None,
             "check_final_mp4": {"duration": 59.0},
         }.items():
             self.enterContext(patch.object(g, name, return_value=result))
@@ -178,12 +178,17 @@ class UsageTests(TestCase):
         self.get.return_value.json.return_value = {"models": [
             {"name": "models/test-flash", "supportedGenerationMethods": ["generateContent"]}
         ]}
+        self.enterContext(patch.object(g,"assemble_final_reel",
+            side_effect=lambda *args: Path(args[3]).write_bytes(b"fixture")))
+        self.enterContext(patch.object(g.reel_rules,"media_checks",return_value=-18.0))
+        pcm = subprocess.check_output(["ffmpeg","-v","error","-f","lavfi","-i",
+            "sine=frequency=320:sample_rate=24000:duration=58.5","-f","s16le","-"])
+        audio = base64.b64encode(pcm).decode()
         for label, (_, _, kind) in SLOTS.items():
             slot = "2026-12-31-" + label
             data = relationship._fallback("relationship" if kind == "tech" else kind, [])
             data.pop("script_source")
             topic = data["topic"]
-            audio = base64.b64encode(bytes(24000 * 2 * 58)).decode()
             self.post.side_effect = [
                 reply(parts=[{"text": json.dumps(data)}]),
                 reply(parts=[{"inlineData": {"mimeType": "audio/L16;rate=24000", "data": audio}}]),
@@ -195,6 +200,9 @@ class UsageTests(TestCase):
                 g.main()
                 meta = json.loads(Path("latest_meta.json").read_text())
                 self.assertEqual(meta["scheduled_slot"], slot)
+                g.reel_rules.validate_report(meta, g.hashlib.sha256(b"fixture").hexdigest())
+                self.assertEqual(meta["edit_checks"]["action"], {
+                    "tech":"save","relationship":"comment","psychology":"follow"}[kind])
                 self.assertEqual(meta["content_kind"], kind)
                 self.assertEqual(meta["script_source"], "gemini")
                 self.assertEqual(meta["voice_engine"], f"gemini:{g.GEMINI_TTS_MODELS[0]}:{g.NARRATOR_VOICE}")

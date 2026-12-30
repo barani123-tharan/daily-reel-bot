@@ -1,5 +1,6 @@
 """Prepare the Reel container early, then publish automatically at the requested IST slot."""
 import hashlib
+from reel_rules import validate_report
 import json
 import os
 from pathlib import Path
@@ -114,6 +115,8 @@ def main():
     caption=meta["caption"].strip()
     if not caption:
         raise RuntimeError("Empty caption")
+    expected=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
+    validate_report(meta,expected)
     cron=os.getenv("REEL_CRON","")
     target=target_for(cron)
     manual_test = os.getenv("REEL_ONE_OFF_SLOT","")
@@ -137,7 +140,6 @@ def main():
     if prior:
         save_receipt(receipt,{"status":"already_published","slot":slot,"id":prior["id"],"permalink":prior.get("permalink"),"instagram_timestamp":prior.get("timestamp")})
         return
-    expected=hashlib.sha256(Path(filename).read_bytes()).hexdigest()
     video_url=f"https://{OWNER}.github.io/{REPO}/{filename}"
     if meta.get("release_tag"):
         video_url=f"https://github.com/{OWNER}/{REPO}/releases/download/{meta['release_tag']}/{filename}"
