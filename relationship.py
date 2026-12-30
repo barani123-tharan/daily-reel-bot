@@ -121,10 +121,10 @@ def _fallback(kind, previous):
                  headline=head,voice_text=voice,sub_text=sub,sub_highlights=[],
                  elements=[{"type":"chat_bubble","side":"left" if i%2==0 else "right","text":chat}])
             for i,(head,chat,voice,sub) in enumerate(rows)]
-    caption = ("Late reply-na wrong assumptions வேண்டாம். பேச நேரம் கொடுங்க; உணர்வை நேரடியா சொல்லுங்க. உங்க reply என்ன? #TamilReels #RelationshipTips #Communication #LoveAndRespect #TamilContent #HealthyRelationships"
+    caption = ("Late reply-na wrong assumptions வேண்டாம். பேச நேரம் கொடுங்க; உணர்வை நேரடியா சொல்லுங்க. #TamilReels #RelationshipTips #Communication #LoveAndRespect #TamilContent #HealthyRelationships"
                if kind=="relationship" else
-               "Advice கொடுக்கறதுக்கு முன்னாடி கேளுங்க. அவர்களுக்கு என்ன உதவி வேணும்னு கேட்டு புரிஞ்சுக்கோங்க. நீங்க எப்படி support பண்ணுவீங்க? #TamilReels #CommunicationSkills #Listening #EverydayBehaviour #TamilContent #Friendship")
-    caption = f"{title} — {rows[-1][1]} #TamilReels #Communication #TamilContent" if topic != FALLBACK[kind][0][0] else caption
+               "Advice கொடுக்கறதுக்கு முன்னாடி கேளுங்க. அவர்களுக்கு என்ன உதவி வேணும்னு கேட்டு புரிஞ்சுக்கோங்க. #TamilReels #CommunicationSkills #Listening #EverydayBehaviour #TamilContent #Friendship")
+    caption = f"{title} — {rows[-2][1]} #TamilReels #Communication #TamilContent" if topic != FALLBACK[kind][0][0] else caption
     data = {"topic":topic,"trend_id":"","title":title,"caption":caption,"scenes":scenes,"script_source":"authored_fallback"}
     return _validate(data,topic)
 

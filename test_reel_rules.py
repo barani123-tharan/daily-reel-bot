@@ -51,6 +51,7 @@ class EditTests(TestCase):
 
     def test_block_competing_requests_and_missing_payoff(self):
         for key, value in [("voice_text","இப்பவே ஃபாலோ பண்ணுங்க"),
+                           ("sub_text","Share with a friend!"),
                            ("sub_text","Save this for later"),
                            ("elements",[dict(type="chips_row",items=["Like", "Follow"])]),
                            ("elements",[dict(type="cta_buttons")]),
@@ -60,6 +61,8 @@ class EditTests(TestCase):
                     rules.edit_script(self.data, "tech")
 
     def test_no_caption_orphans_and_one_coloured_word_per_beat(self):
+        self.assertEqual(next(rules.caption_groups("Reply varalaya? Wait a little longer", 4)),
+                         ["Reply","varalaya?"])
         for n in range(2, 65):
             words = [str(i) for i in range(n)]
             groups = list(rules.caption_groups(" ".join(words), 7))

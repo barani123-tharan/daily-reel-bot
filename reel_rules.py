@@ -33,8 +33,9 @@ GREET = re.compile(r"^[\W_]*(?:hi|hello|hey|hai|vanakkam|ஹாய்|ஹலோ|
 FILLER = re.compile(r"(?<![\w\u0B80-\u0BFF])(?:h?m{2,}|u+h+|u+m+|ஹ்?(?:ம்)+|(?:ம்){2,}|அது\s+வந்து|"
                     r"adh?u\s+van(?:dh|th|d)u)(?![\w\u0B80-\u0BFF])[, …]*", re.I)
 # Recognize audience requests, while allowing phrases such as "save a file".
-ASK = re.compile(r"\b(?:save|share|follow|subscribe|like|comment|tag|repost|dm)"
-                 r"(?:[\s-]+(?:(?:this|the reel|me|us|for more|below|now|to|a friend|your answer|and)\b|@|pan\w*|seiy\w*|soll\w*)|[!.,]*$)"
+ASK = re.compile(r"(?:^|[.!?]\s+)(?:please\s+)?(?:save it|tag someone|share with|follow for|comment (?:yes|no)|drop a comment)\b"
+                 r"|\b(?:save|share|follow|subscribe|like|comment|tag|repost|dm)"
+                 r"(?:[\s-]+(?:(?:this|the reel|me|us|for more|below|now|to|a friend|your answer|your friends|and)\b|@|pan\w*|seiy\w*|soll\w*)|[!.,]*$)"
                  r"|(?<![\w\u0B80-\u0BFF])(?:சேவ்|ஷேர்|ஃ?பாலோ|கமெண்ட்|கமென்ட்|லைக்|சப்ஸ்கிரைப்|பகிருங்க|பின்தொடருங்)"
                  r"|(?:save|share|like|comment|follow)\s*பண்ண|#(?:follow|like|comment|share|save)(?:me|this)?\b", re.I)
 
@@ -98,10 +99,16 @@ def caption_groups(text, seconds):
     if n < 2 or not math.isfinite(seconds) or seconds <= 0:
         raise ValueError("Caption must have at least two words and a duration")
     count = min(n // 2, max(math.ceil(n/4), math.ceil(seconds / 2.5)))
-    size, extra = divmod(n, count)
+    # Keep short sentences intact when a punctuation boundary is near a cut.
     pos = 0
     for j in range(count):
-        length = size + int(j < extra)
+        remaining = count - j - 1
+        ideal = (n-pos) / (remaining+1)
+        choices = range(max(2, n-pos-5*remaining), min(5, n-pos-2*remaining)+1)
+        def score(k):
+            pause = words[pos+k-1].endswith((".", "!", "?", ",", "…"))
+            return (abs(k-ideal) - 1.25*pause, -k)
+        length = min(choices, key=score)
         yield words[pos:pos+length]
         pos += length
 
