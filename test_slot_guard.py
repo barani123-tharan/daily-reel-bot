@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from reel_growth import IST
 import plan_slot
@@ -53,7 +53,15 @@ class SlotTests(TestCase):
             return {"status_code": "FINISHED"}
         if path == "account/media_publish":
             self.assertTrue(Path(f"publish_attempts/{self.slot}.json").exists())
-            self.assertEqual(self.git.call_count, 3)
+            # Ensure the reservation has reached origin before calling Instagram.
+            refresh = call(["git", "pull", "--rebase", "origin", "main"], check=True)
+            self.assertEqual(self.git.call_args_list, [
+                refresh,
+                call(["git", "add", str(Path("publish_attempts") / f"{self.slot}.json")], check=True),
+                call(["git", "commit", "-m", f"Reserve Instagram publish slot {self.slot}"], check=True),
+                refresh,
+                call(["git", "push", "origin", "HEAD:main"], check=True),
+            ])
             self.posts.append(self.now)
             if self.ambiguous:
                 raise RuntimeError("Ambiguous response")

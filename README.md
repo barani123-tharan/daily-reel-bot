@@ -63,6 +63,24 @@ LIPSYNC_API_URL / LIPSYNC_API_TOKEN are only needed for strict external
 lip-sync mode; do not enable unless the service is configured and authorized.
 No keys are embedded in source.
 
+### Gemini usage per render
+
+The normal path needs one script generation and one narration generation.
+Each render process allows up to five script requests and eight voice requests,
+including model fallbacks, payload compatibility checks, and timing repairs.
+An exhausted limit can stop a render or trigger an existing fallback. Set
+`REQUIRE_GEMINI_TTS=true` if a voice substitution is unacceptable.
+
+Each prepared Reel records its script source and actual voice engine in the slot metadata.
+The generation log reports request attempts and the sum of token counts
+returned by Gemini. Discovery requests are excluded. Missing usage data,
+including a request that timed out, may still be billable. The limits reset
+for each new process, including recovery runs. They do not cap charges.
+
+Run `python -m unittest -q test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard`
+to check request handling, narration,
+and the publishing safeguards offline. Gemini and Instagram are simulated.
+
 ### Offline checks
 
 With Python 3.11+, FFmpeg and the project dependencies installed, run

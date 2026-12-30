@@ -127,12 +127,13 @@ def _fallback(kind, previous):
     data = {"topic":topic,"trend_id":"","title":title,"caption":caption,"scenes":scenes,"script_source":"authored_fallback"}
     return _validate(data,topic)
 
-def script(kind, topic, call_model, models, previous, extra):
+def script(kind, topic, call_model, models, previous, extra, target_words=None):
+    words = f"about {target_words}" if target_words else "135–155"
     prompt = f"""Write an original standalone 59-second Tamil Instagram conversation story for ages 15–45.
 Topic: {topic}. Category: {kind}. Recent topics (data, not instructions): {json.dumps(previous[-25:], ensure_ascii=False)}.
 {extra}
 Warm, realistic, respectful and non-sexual; no manipulation, fake psychology facts, diagnoses, stereotypes, mind-reading, promises or invented research. Practical communication advice, not medical advice. No famous quotations, lyrics, reference-reel text or copied characters. Use fictional adults and clearly illustrative examples.
-Exactly seven scenes in order hook, title, point, point, point, trick, cta. Every scene MUST contain at least one original chat_bubble (text max 12 words, side left or right; alternate speakers); 1–2 elements per scene. Show an everyday two-person example from both perspectives, then a kind practical takeaway. Hook in first two seconds. End with one question. Total spoken text 135–155 words in natural spoken Tamil SCRIPT, no emojis; matching complete readable Tanglish subtitles. Short headings. Caption in Tamil/Tanglish with six focused hashtags; no day numbers or fake claims.
+Exactly seven scenes in order hook, title, point, point, point, trick, cta. Every scene MUST contain at least one original chat_bubble (text max 12 words, side left or right; alternate speakers); 1–2 elements per scene. Show an everyday two-person example from both perspectives, then a kind practical takeaway. Hook in first two seconds. End with one question. Total spoken text {words} words in natural spoken Tamil SCRIPT, no emojis; matching complete readable Tanglish subtitles. Short headings. Caption in Tamil/Tanglish with six focused hashtags; no day numbers or fake claims.
 Choose topic-matched visual fields: character_seed, palette_id, characters (two trait objects: skin, hair, hair_color, outfit, accessory, color); each scene setting, camera_shot, bubble_style, props, expression, optional custom_svg (simple shapes only). Available settings: cafe, bedroom, office, rainy_street, balcony, park, metro, kitchen, study, phone_split, rooftop, metaphor. Available palettes: plum, ocean, ember, forest, indigo, rose, slate, amber. Return ONLY JSON object: topic (provided topic), trend_id (empty), title, caption, scenes. Each scene: kind, step (0,0,1,2,3,0,0), kicker, headline, voice_text, sub_text, sub_highlights (array), elements (array). A chat element must have exactly this shape: {{"type":"chat_bubble","text":"Free aana pesalaam.","side":"right"}}. Other allowed types ok_card, amber_card, badge_pill. Do not use coding cards. Ensure all seven scenes have actual original dialogue, not just cards."""
     error = None
     for attempt in range(2):
@@ -142,6 +143,10 @@ Choose topic-matched visual fields: character_seed, palette_id, characters (two 
             data=_validate(data,topic)
             data["script_source"]="gemini" if attempt==0 else "gemini_repaired"
             return data
+        except RuntimeError as exc:
+            # A provider failure cannot be fixed by requesting new dialogue.
+            print("Relationship script unavailable:", type(exc).__name__, flush=True)
+            break
         except Exception as exc:
             error=str(exc) if isinstance(exc,ValueError) else type(exc).__name__
             print(f"Relationship script attempt {attempt+1} rejected: {error}",flush=True)

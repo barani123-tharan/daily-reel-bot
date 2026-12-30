@@ -5,25 +5,53 @@ on:
       - 'daily_batch.py'
       - 'reel_growth.py'
       - 'publish.py'
+      - 'generate.py'
+      - 'relationship.py'
+      - 'character_factory.py'
+      - 'plan_slot.py'
+      - 'requirements.txt'
       - 'test_daily_batch.py'
+      - 'test_gemini_usage.py'
+      - 'test_growth.py'
+      - 'test_character_factory.py'
+      - 'test_slot_guard.py'
       - '.github/workflows/**'
   push:
-    branches: ['fix/late-batch-recovery']
+    branches: ['fix/late-batch-recovery', 'gemini/**', 'main']
     paths:
       - 'daily_batch.py'
       - 'reel_growth.py'
       - 'publish.py'
+      - 'generate.py'
+      - 'relationship.py'
+      - 'character_factory.py'
+      - 'plan_slot.py'
+      - 'requirements.txt'
       - 'test_daily_batch.py'
+      - 'test_gemini_usage.py'
+      - 'test_growth.py'
+      - 'test_character_factory.py'
+      - 'test_slot_guard.py'
       - '.github/workflows/**'
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
-      - run: python -m unittest -v test_daily_batch
+      - name: Ensure FFmpeg is available
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Verify Gemini calls and publishing safeguards offline
+        run: python -m unittest -v test_gemini_usage test_growth test_character_factory test_daily_batch test_slot_guard
