@@ -1,0 +1,70 @@
+name: Publish prepared 30 Dec evening Reel now
+on:
+  push:
+    branches: ['publish-now/2026-12-30-2030']
+    paths: ['.github/workflows/publish-now-20261230-2030.yml']
+concurrency:
+  group: daily-reel-2030
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '04d34e2ee0b7a8d135820a82061d2f10e4d627f3' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify selected slot and unchanged bot
+        run: |
+          test "$(git rev-parse HEAD)" = "04d34e2ee0b7a8d135820a82061d2f10e4d627f3"
+          test ! -e publish_receipts/2026-12-30-2030.json
+          test ! -e publish_attempts/2026-12-30-2030.json
+          git config user.name "DailyReelBot"
+          git config user.email "bot@users.noreply.github.com"
+      - name: Prepare existing publisher
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 update
+            sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=15 install -y --no-install-recommends ffmpeg
+          fi
+          python3 -c "import requests" || python3 -m pip install requests
+      - name: Publish the approved video once under its original slot
+        id: send
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          REEL_META_PATH: scheduled/2026-12-30-2030.json
+          REEL_CRON: requested-20261230-2030-now
+        run: |
+          python3 -u - <<'PY'
+          import json, os
+          from datetime import datetime
+          from pathlib import Path
+          import reel_growth as clock
+          import publish
+          now = datetime.now(clock.IST)
+          if now.date().isoformat() != "2026-12-30" or not (20, 7) <= (now.hour, now.minute) < (20, 30):
+              raise SystemExit("Immediate request expired")
+          meta = json.loads(Path(os.environ["REEL_META_PATH"]).read_text())
+          if meta["scheduled_slot"] != "2026-12-30-2030" or meta["media_sha256"] != "b9b8f416dafe33d45ef8c1ef8099371dd206d6d3dfc5cedc2718158e5ff5fcc6":
+              raise SystemExit("Unexpected media")
+          # Only this process has an immediate trigger. Keep the scheduled slot for deduplication.
+          clock.SCHEDULES[os.environ["REEL_CRON"]] = (now.hour, now.minute, "2030")
+          publish.main()
+          PY
+      - name: Record only the selected publication receipt
+        if: always() && steps.send.outcome != 'skipped'
+        run: |
+          receipt=publish_receipts/2026-12-30-2030.json
+          if test -f "$receipt"; then
+            git add -- "$receipt"
+            if ! git diff --cached --quiet; then
+              git commit -m "Record Instagram publication for 2026-12-30-2030"
+              git pull --rebase origin main
+              git push origin HEAD:main
+            fi
+          fi
