@@ -1,42 +1,32 @@
 {
-  "filename": "reel_why_a_late_reply_can_1798571264.mp4",
-  "visual_signature": {
-    "setting_ids": [
-      "bedroom",
-      "bedroom",
-      "bedroom",
-      "metro",
-      "bedroom",
-      "bedroom",
-      "bedroom"
-    ],
-    "palette_id": "ocean",
-    "character_hashes": [
-      "7b19ee1b5d5a306f90fe67cb",
-      "98397cf4769ec069718816ef"
-    ],
-    "layout_pattern": [
-      "bedroom:close_up:sticky",
-      "bedroom:full_body:split_chat",
-      "bedroom:half_body:split_chat",
-      "metro:close_up:sticky",
-      "bedroom:half_body:sticky",
-      "bedroom:profile:split_chat",
-      "bedroom:full_body:solid"
-    ]
-  },
+  "filename": "reel_nan_nan_yen_false_js_1798666526.mp4",
+  "visual_signature": null,
   "presenter": {
-    "presenter": "off",
-    "lip_sync": "none"
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2026-12-30-2030",
-  "content_kind": "psychology",
+  "scheduled_slot": "2026-12-31-1630",
+  "content_kind": "tech",
   "script_source": "gemini",
-  "caption": "Late replies-ah personal-ah eduthukaadhainga. Everyone has a different pace. 💙\n\n#TamilPsychology #RelationshipAdvice #CommunicationSkills #MentalHealthTamil #SelfCareIndia #HealthyMind",
-  "title": "Don't Overthink Late Replies",
-  "topic": "Why a late reply can have many explanations",
-  "bucket": "psychology",
-  "day": 21
+  "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
+  "edit_checks": {
+    "caption_events": 35,
+    "first_caption_cs": 0,
+    "longest_beat_cs": 243,
+    "caption_end_cs": 5900,
+    "version": 1,
+    "action": "save",
+    "hook": "NAN EQUALS NAN FALSE",
+    "payoff": "PRO SOLUTION",
+    "mono_db": -18.1,
+    "sha256": "1c66ba95aa2235529856922bb09e47af04ac71e5be9d8bf4662bf5e2751bddfa",
+    "caption_sha256": "1882b63e1f0d2377da49477d2258fe53a31cc79cb95d7fca2e6609f0fb50d98e"
+  },
+  "caption": "**NaN equal-u NaN false-ah? JS Interview Surprise!**\n\nJavaScript comparison logic is weird but fun. Here is why this happens:\n1. NaN is not a unique value but a result of invalid math.\n2. IEEE 754 standard rules this specific comparison.\n3. Use Number.isNaN() or Object.is() for reliable checks.\n\n#javascript #tamiltech #webdevelopment #codinglife #fullstack #javascripttricks",
+  "title": "NaN === NaN Mystery Solved",
+  "topic": "`NaN === NaN` yen FALSE? JS interview trick question",
+  "bucket": "interview",
+  "day": 22
 }

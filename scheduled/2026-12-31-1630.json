@@ -1,0 +1,34 @@
+{
+  "filename": "reel_nan_nan_yen_false_js_1798666526.mp4",
+  "visual_signature": null,
+  "presenter": {
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-31-1630",
+  "content_kind": "tech",
+  "script_source": "gemini",
+  "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
+  "edit_checks": {
+    "caption_events": 35,
+    "first_caption_cs": 0,
+    "longest_beat_cs": 243,
+    "caption_end_cs": 5900,
+    "version": 1,
+    "action": "save",
+    "hook": "NAN EQUALS NAN FALSE",
+    "payoff": "PRO SOLUTION",
+    "mono_db": -18.1,
+    "sha256": "1c66ba95aa2235529856922bb09e47af04ac71e5be9d8bf4662bf5e2751bddfa",
+    "caption_sha256": "1882b63e1f0d2377da49477d2258fe53a31cc79cb95d7fca2e6609f0fb50d98e"
+  },
+  "caption": "**NaN equal-u NaN false-ah? JS Interview Surprise!**\n\nJavaScript comparison logic is weird but fun. Here is why this happens:\n1. NaN is not a unique value but a result of invalid math.\n2. IEEE 754 standard rules this specific comparison.\n3. Use Number.isNaN() or Object.is() for reliable checks.\n\n#javascript #tamiltech #webdevelopment #codinglife #fullstack #javascripttricks",
+  "title": "NaN === NaN Mystery Solved",
+  "topic": "`NaN === NaN` yen FALSE? JS interview trick question",
+  "bucket": "interview",
+  "day": 22,
+  "release_tag": "reel-2026-12-31",
+  "media_sha256": "1c66ba95aa2235529856922bb09e47af04ac71e5be9d8bf4662bf5e2751bddfa"
+}
