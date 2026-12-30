@@ -48,6 +48,13 @@ class EditTests(TestCase):
                 action = rules.edit_script(item, kind)
                 self.assertIn(action, rules.ENDINGS)
                 self.assertNotIn("@wirdsof.", str(item))
+                scenes = item["scenes"]
+                with patch.object(g,"detect_silence_midpoints",return_value=[]):
+                    timeline = g.align_scenes_to_audio(scenes, 59, "mock.wav")
+                result = rules.write_captions("backup.ass", scenes, timeline, kind, "#79ebd3")
+                self.assertEqual(result["caption_end_cs"], 5900)
+                self.assertLessEqual(result["longest_beat_cs"], 250)
+                self.assertGreaterEqual(result["caption_events"], 24)
 
     def test_block_competing_requests_and_missing_payoff(self):
         for key, value in [("voice_text","இப்பவே ஃபாலோ பண்ணுங்க"),

@@ -92,25 +92,38 @@ def edit_script(data, kind):
     return action
 
 
-def caption_groups(text, seconds):
-    """Balance phrases, so a final lone word joins a neighbour."""
+def caption_groups(text, seconds, measure=None):
+    """Balance phrases at punctuation, keeping long words large and legible."""
     words = text.split()
     n = len(words)
     if n < 2 or not math.isfinite(seconds) or seconds <= 0:
         raise ValueError("Caption must have at least two words and a duration")
     count = min(n // 2, max(math.ceil(n/4), math.ceil(seconds / 2.5)))
-    # Keep short sentences intact when a punctuation boundary is near a cut.
+    ideal = n / count
+    # Optimize the whole sequence. A greedy split can strand one word or leave
+    # five long transliterated words together at the end of a scene.
+    cost = [math.inf] * (n+1)
+    cuts = [0] * n
+    cost[n] = 0
+    for pos in reversed(range(n-1)):
+        for end in range(pos+2, min(n,pos+5)+1):
+            if not math.isfinite(cost[end]):
+                continue
+            group = words[pos:end]
+            size = measure(group)[1] if measure else 72
+            if size < 42:
+                continue
+            pause = words[end-1].endswith((".", "!", "?", ",", "…"))
+            score = (len(group)-ideal)**2/ideal + 0.6 - 1.25*pause
+            score += max(0, 60-size)**2 / 36 + cost[end]
+            if score < cost[pos]:
+                cost[pos], cuts[pos] = score, end
+    if not cuts[0]:
+        raise ValueError("Caption contains an overlong word")
     pos = 0
-    for j in range(count):
-        remaining = count - j - 1
-        ideal = (n-pos) / (remaining+1)
-        choices = range(max(2, n-pos-5*remaining), min(5, n-pos-2*remaining)+1)
-        def score(k):
-            pause = words[pos+k-1].endswith((".", "!", "?", ",", "…"))
-            return (abs(k-ideal) - 1.25*pause, -k)
-        length = min(choices, key=score)
-        yield words[pos:pos+length]
-        pos += length
+    while pos < n:
+        yield words[pos:cuts[pos]]
+        pos = cuts[pos]
 
 
 def _stamp(cs):
@@ -136,6 +149,21 @@ def write_captions(path, scenes, timings, kind, accent):
     if len(scenes) != 7 or len(timings) != len(scenes):
         raise ValueError("Caption timeline has missing scenes")
     font = ImageFont.truetype("DejaVuSans-Bold.ttf", 72)
+    widths = {}
+    def width(words):
+        text = " ".join(words)
+        if text not in widths:
+            widths[text] = font.getlength(text)
+        return widths[text]
+
+    def layout(group):
+        # At most two lines inside the safe column, away from right-side buttons.
+        if width(group) <= 820:
+            return 0, 72
+        widest, split = min((max(width(group[:k]),width(group[k:])), k)
+                            for k in range(1, len(group)))
+        return split, min(72, math.floor(72*820 / widest))
+
     bgr = accent[5:7] + accent[3:5] + accent[1:3]
     if not re.fullmatch(r"[0-9a-fA-F]{6}", bgr):
         raise ValueError("Invalid highlight colour")
@@ -143,22 +171,14 @@ def write_captions(path, scenes, timings, kind, accent):
     lines, longest, last = [], 0, 0
     for scene, (start, end, duration) in zip(scenes, timings):
         clean_text = re.sub(r"[{}\\\x00-\x1f]", " ", scene["sub_text"])
-        groups = list(caption_groups(clean_text, duration))
+        groups = list(caption_groups(clean_text, duration, layout))
         marks = {str(w).strip(".,?!").casefold() for w in scene.get("sub_highlights", [])}
         for j, group in enumerate(groups):
             a = round(100*(start+duration*j/len(groups)))
             b = round(100*(start+duration*(j+1)/len(groups)))
             if not 2 <= len(group) <= 5 or b-a < 35:
                 raise ValueError("Unreadable caption density")
-            # Fit two balanced lines inside x=85..915 (outside the right controls).
-            width = lambda words: font.getlength(" ".join(words))
-            split = 0
-            if width(group) > 820:
-                split = min(range(1,len(group)), key=lambda k: max(width(group[:k]),width(group[k:])))
-            longest_line = max(width(group[:split]), width(group[split:]))
-            size = min(72, math.floor(72*820 / max(1,longest_line)))
-            if size < 42:
-                raise ValueError("Caption contains an overlong word")
+            split, size = layout(group)
             focus = next((i for i,w in enumerate(group) if w.strip(".,?!").casefold() in marks),
                          max(range(len(group)), key=lambda i: len(group[i])))
             # Keep an unusually slow phrase visible while moving its single accent.
