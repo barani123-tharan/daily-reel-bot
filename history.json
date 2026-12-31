@@ -1,5 +1,5 @@
 {
-  "day": 24,
+  "day": 25,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -24,7 +24,8 @@
     "[interview] Stop Waiting for Promises",
     "[psychology] Don't Overthink Late Replies",
     "[interview] NaN === NaN Mystery Solved",
-    "[psychology] Listen first"
+    "[psychology] Listen first",
+    "[realworld] ChatGPT Local Code Leak?"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -41,9 +42,10 @@
     "Promise vs Async/Await — code slow aagaama parallel-ah run panna `Promise.all`",
     "Why a late reply can have many explanations",
     "`NaN === NaN` yen FALSE? JS interview trick question",
-    "How to listen without immediately giving advice"
+    "How to listen without immediately giving advice",
+    "ChatGPT Desktop app privacy risk: Local code uploads even with training OFF"
   ],
-  "last_bucket": "psychology",
+  "last_bucket": "realworld",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -844,9 +846,171 @@
         }
       ],
       "avg_views": 0
+    },
+    {
+      "checked_at": "2026-12-31 22:53 UTC",
+      "latest": {
+        "id": "18170999989495506",
+        "insights_available": false,
+        "timestamp": "2026-12-31T04:32:08+0000",
+        "title_hint": "Late reply-na interest kammi nu avasiyam illa. Assume panradhukku badh",
+        "views": null,
+        "reach": null,
+        "likes": null,
+        "comments": null,
+        "saved": null,
+        "shares": null,
+        "avg_watch_sec": null,
+        "skip_rate_3s": null
+      },
+      "reels": [
+        {
+          "id": "18170999989495506",
+          "insights_available": false,
+          "timestamp": "2026-12-31T04:32:08+0000",
+          "title_hint": "Late reply-na interest kammi nu avasiyam illa. Assume panradhukku badh",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18001865580062640",
+          "insights_available": false,
+          "timestamp": "2026-12-30T18:33:28+0000",
+          "title_hint": "Not expensive gifts. Sometimes love is just ten real minutes without c",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18127144105958425",
+          "insights_available": false,
+          "timestamp": "2026-12-30T14:41:09+0000",
+          "title_hint": "Late replies-ah personal-ah eduthukaadhainga. Everyone has a different",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18593203285079022",
+          "insights_available": false,
+          "timestamp": "2026-12-30T04:31:10+0000",
+          "title_hint": "API error vandhaa random changes pannaadheenga. Network tab, status co",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "17901061533427115",
+          "insights_available": false,
+          "timestamp": "2026-12-30T03:00:04+0000",
+          "title_hint": "Why 0.1 + 0.2 !== 0.3 in JavaScript! 🤯",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18134307814870722",
+          "insights_available": false,
+          "timestamp": "2026-12-29T15:00:03+0000",
+          "title_hint": "Sanda podama, unga thevaiya epdi calm-ah puriya vekkalam? Practical co",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "17923790058539069",
+          "insights_available": false,
+          "timestamp": "2026-12-29T07:43:32+0000",
+          "title_hint": "உறவுகளில் இடைவெளி வரும்போது அன்பை வெளிப்படுத்த சரியான வார்த்தைகள் அவசி",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18132182308913951",
+          "insights_available": false,
+          "timestamp": "2026-12-28T14:51:16+0000",
+          "title_hint": "Partner kitta irundhu reply vara late aagudhaa? Pala assumptions panni",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "17964882609276880",
+          "insights_available": false,
+          "timestamp": "2026-12-28T09:59:57+0000",
+          "title_hint": "Puridhal illaadha idathil dhaan sandai varum. Adhai eppadi porumaiya p",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        },
+        {
+          "id": "18124737751998308",
+          "insights_available": false,
+          "timestamp": "2026-12-28T04:33:44+0000",
+          "title_hint": "Z-index: 9999 pottum Popup hide aagudha? 🤯",
+          "views": null,
+          "reach": null,
+          "likes": null,
+          "comments": null,
+          "saved": null,
+          "shares": null,
+          "avg_watch_sec": null,
+          "skip_rate_3s": null
+        }
+      ],
+      "avg_views": 0
     }
   ],
-  "used_trend_urls": [],
+  "used_trend_urls": [
+    "https://news.ycombinator.com/item?id=51133672"
+  ],
   "visual_signatures": [
     {
       "setting_ids": [
@@ -1001,6 +1165,7 @@
         "park:wide:notification",
         "cafe:profile:sticky"
       ]
-    }
+    },
+    null
   ]
 }

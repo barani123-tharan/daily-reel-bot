@@ -1,56 +1,39 @@
 {
-  "filename": "reel_how_to_listen_withou_1798686668.mp4",
-  "visual_signature": {
-    "setting_ids": [
-      "park",
-      "kitchen",
-      "kitchen",
-      "cafe",
-      "park",
-      "park",
-      "cafe"
-    ],
-    "palette_id": "forest",
-    "character_hashes": [
-      "36c08c4130d1f739e77a20c5",
-      "8960c6512104bcad9e47e079"
-    ],
-    "layout_pattern": [
-      "park:full_body:split_chat",
-      "kitchen:split_screen:notification",
-      "kitchen:profile:notification",
-      "cafe:close_up:typing",
-      "park:over_shoulder:split_chat",
-      "park:wide:notification",
-      "cafe:profile:sticky"
-    ]
-  },
+  "filename": "reel_chatgpt_desktop_app__1798757714.mp4",
+  "visual_signature": null,
   "presenter": {
-    "presenter": "off",
-    "lip_sync": "none"
+    "presenter": "blender",
+    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
   },
   "duration_seconds": 59.0,
-  "trend_source": null,
-  "scheduled_slot": "2026-12-31-2030",
-  "content_kind": "psychology",
-  "script_source": "authored_fallback",
+  "trend_source": {
+    "source": "Hacker News top stories",
+    "title": "ChatGPT Desktop uploads local code with training and analytics off",
+    "url": "https://news.ycombinator.com/item?id=51133672",
+    "published_at": "2026-12-31T15:01:25+00:00",
+    "interest": 1231,
+    "id": "T2"
+  },
+  "scheduled_slot": "2027-01-01-0830",
+  "content_kind": "tech",
+  "script_source": "gemini",
   "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
   "edit_checks": {
-    "caption_events": 30,
+    "caption_events": 28,
     "first_caption_cs": 0,
-    "longest_beat_cs": 240,
+    "longest_beat_cs": 247,
     "caption_end_cs": 5900,
     "version": 1,
-    "action": "follow",
-    "hook": "JUST LISTEN",
-    "payoff": "SUPPORT, NO PRESSURE",
-    "mono_db": -17.8,
-    "sha256": "772468dfd84f2e56f6d02491fa0ad60ff30f5c36db1e287c14479d73d3bec24a",
-    "caption_sha256": "bf08dfe10a8706dda3bd5747dea7e1e1db9ce3d5ba9532c1821d1ec8b4e25d78"
+    "action": "save",
+    "hook": "LOCAL CODE LEAK?",
+    "payoff": "SWITCH TO WEB",
+    "mono_db": -17.7,
+    "sha256": "4a2dc14c985ec57efa191517b70b1c788105657748197e658fefe089e179513c",
+    "caption_sha256": "7e89fa413727f1b1b1483bdecde62e09fe7b2e1769b2ee84bcfa3b751bc4b7c8"
   },
-  "caption": "Advice கொடுக்கறதுக்கு முன்னாடி கேளுங்க. அவர்களுக்கு என்ன உதவி வேணும்னு கேட்டு புரிஞ்சுக்கோங்க. #TamilReels #CommunicationSkills #Listening #EverydayBehaviour #TamilContent #Friendship",
-  "title": "Listen first",
-  "topic": "How to listen without immediately giving advice",
-  "bucket": "psychology",
-  "day": 23
+  "caption": "ChatGPT Desktop version-la unga secret code leak aagudha?\n\nMany developers use the Desktop app for convenience, but recent reports show it might be scanning local data even with training OFF.\n\n- Desktop app reads system background files\n- Analytics upload sensitive paths to servers\n- Web version is safer for privacy\n\n#chatgpt #cybersecurity #codingtamil #developer #privacy #techtrends",
+  "title": "ChatGPT Local Code Leak?",
+  "topic": "ChatGPT Desktop app privacy risk: Local code uploads even with training OFF",
+  "bucket": "realworld",
+  "day": 24
 }
