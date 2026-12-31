@@ -1,0 +1,58 @@
+{
+  "filename": "reel_how_to_check_in_when_1798758128.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "cafe",
+      "park",
+      "cafe",
+      "cafe",
+      "cafe",
+      "park",
+      "cafe"
+    ],
+    "palette_id": "plum",
+    "character_hashes": [
+      "11e793a061f6a8b331565c9a",
+      "d3256ada1c5c2d2d3ccb3045"
+    ],
+    "layout_pattern": [
+      "cafe:split_screen:sticky",
+      "park:over_shoulder:sticky",
+      "cafe:close_up:sticky",
+      "cafe:full_body:notification",
+      "cafe:half_body:split_chat",
+      "park:wide:notification",
+      "cafe:profile:typing"
+    ]
+  },
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2027-01-01-1230",
+  "content_kind": "relationship",
+  "script_source": "gemini",
+  "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
+  "edit_checks": {
+    "caption_events": 27,
+    "first_caption_cs": 0,
+    "longest_beat_cs": 234,
+    "caption_end_cs": 5900,
+    "version": 1,
+    "action": "comment",
+    "hook": "Partner busy-a irundha?",
+    "payoff": "The Magic Message",
+    "mono_db": -17.7,
+    "sha256": "5817bcb1669232711f29ad23cd0df17484d1757c3a95f54bf6d68a2a507a29f3",
+    "caption_sha256": "ce5134e41c9b66f97736fdfeec928f5327f7e92b4cd5cecc60eb365b9818fd2e"
+  },
+  "caption": "Partner busy-a irukkura appo epdi handle panradhu? Try this simple low-pressure check-in approach for a healthier bond. #relationshipadvice #tamilcommunication #healthylove #busypartner #understanding #lovegrowth",
+  "title": "Checking in with a busy partner",
+  "topic": "How to check in when a partner is busy",
+  "bucket": "relationship",
+  "day": 25,
+  "release_tag": "reel-2027-01-01",
+  "media_sha256": "5817bcb1669232711f29ad23cd0df17484d1757c3a95f54bf6d68a2a507a29f3"
+}

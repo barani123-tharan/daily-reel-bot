@@ -1,39 +1,56 @@
 {
-  "filename": "reel_chatgpt_desktop_app__1798757714.mp4",
-  "visual_signature": null,
+  "filename": "reel_how_to_check_in_when_1798758128.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "cafe",
+      "park",
+      "cafe",
+      "cafe",
+      "cafe",
+      "park",
+      "cafe"
+    ],
+    "palette_id": "plum",
+    "character_hashes": [
+      "11e793a061f6a8b331565c9a",
+      "d3256ada1c5c2d2d3ccb3045"
+    ],
+    "layout_pattern": [
+      "cafe:split_screen:sticky",
+      "park:over_shoulder:sticky",
+      "cafe:close_up:sticky",
+      "cafe:full_body:notification",
+      "cafe:half_body:split_chat",
+      "park:wide:notification",
+      "cafe:profile:typing"
+    ]
+  },
   "presenter": {
-    "presenter": "blender",
-    "lip_sync": "Rhubarb phonetic mouth cues (Tamil accuracy unverified)"
+    "presenter": "off",
+    "lip_sync": "none"
   },
   "duration_seconds": 59.0,
-  "trend_source": {
-    "source": "Hacker News top stories",
-    "title": "ChatGPT Desktop uploads local code with training and analytics off",
-    "url": "https://news.ycombinator.com/item?id=51133672",
-    "published_at": "2026-12-31T15:01:25+00:00",
-    "interest": 1231,
-    "id": "T2"
-  },
-  "scheduled_slot": "2027-01-01-0830",
-  "content_kind": "tech",
+  "trend_source": null,
+  "scheduled_slot": "2027-01-01-1230",
+  "content_kind": "relationship",
   "script_source": "gemini",
   "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
   "edit_checks": {
-    "caption_events": 28,
+    "caption_events": 27,
     "first_caption_cs": 0,
-    "longest_beat_cs": 247,
+    "longest_beat_cs": 234,
     "caption_end_cs": 5900,
     "version": 1,
-    "action": "save",
-    "hook": "LOCAL CODE LEAK?",
-    "payoff": "SWITCH TO WEB",
+    "action": "comment",
+    "hook": "Partner busy-a irundha?",
+    "payoff": "The Magic Message",
     "mono_db": -17.7,
-    "sha256": "4a2dc14c985ec57efa191517b70b1c788105657748197e658fefe089e179513c",
-    "caption_sha256": "7e89fa413727f1b1b1483bdecde62e09fe7b2e1769b2ee84bcfa3b751bc4b7c8"
+    "sha256": "5817bcb1669232711f29ad23cd0df17484d1757c3a95f54bf6d68a2a507a29f3",
+    "caption_sha256": "ce5134e41c9b66f97736fdfeec928f5327f7e92b4cd5cecc60eb365b9818fd2e"
   },
-  "caption": "ChatGPT Desktop version-la unga secret code leak aagudha?\n\nMany developers use the Desktop app for convenience, but recent reports show it might be scanning local data even with training OFF.\n\n- Desktop app reads system background files\n- Analytics upload sensitive paths to servers\n- Web version is safer for privacy\n\n#chatgpt #cybersecurity #codingtamil #developer #privacy #techtrends",
-  "title": "ChatGPT Local Code Leak?",
-  "topic": "ChatGPT Desktop app privacy risk: Local code uploads even with training OFF",
-  "bucket": "realworld",
-  "day": 24
+  "caption": "Partner busy-a irukkura appo epdi handle panradhu? Try this simple low-pressure check-in approach for a healthier bond. #relationshipadvice #tamilcommunication #healthylove #busypartner #understanding #lovegrowth",
+  "title": "Checking in with a busy partner",
+  "topic": "How to check in when a partner is busy",
+  "bucket": "relationship",
+  "day": 25
 }

@@ -1,5 +1,5 @@
 {
-  "day": 25,
+  "day": 26,
   "completed": [
     "Day 0: Deploy Full Stack Apps Free",
     "Day 1: JavaScript: The Heart of Full Stack",
@@ -25,7 +25,8 @@
     "[psychology] Don't Overthink Late Replies",
     "[interview] NaN === NaN Mystery Solved",
     "[psychology] Listen first",
-    "[realworld] ChatGPT Local Code Leak?"
+    "[realworld] ChatGPT Local Code Leak?",
+    "[relationship] Checking in with a busy partner"
   ],
   "completed_topics": [
     "IRCTC tatkal-la 2 per ore seat book panna epdi prevent panraanga? Locking",
@@ -43,9 +44,10 @@
     "Why a late reply can have many explanations",
     "`NaN === NaN` yen FALSE? JS interview trick question",
     "How to listen without immediately giving advice",
-    "ChatGPT Desktop app privacy risk: Local code uploads even with training OFF"
+    "ChatGPT Desktop app privacy risk: Local code uploads even with training OFF",
+    "How to check in when a partner is busy"
   ],
-  "last_bucket": "realworld",
+  "last_bucket": "relationship",
   "analytics_log": [
     {
       "checked_at": "2026-12-28 04:25 UTC",
@@ -1166,6 +1168,31 @@
         "cafe:profile:sticky"
       ]
     },
-    null
+    null,
+    {
+      "setting_ids": [
+        "cafe",
+        "park",
+        "cafe",
+        "cafe",
+        "cafe",
+        "park",
+        "cafe"
+      ],
+      "palette_id": "plum",
+      "character_hashes": [
+        "11e793a061f6a8b331565c9a",
+        "d3256ada1c5c2d2d3ccb3045"
+      ],
+      "layout_pattern": [
+        "cafe:split_screen:sticky",
+        "park:over_shoulder:sticky",
+        "cafe:close_up:sticky",
+        "cafe:full_body:notification",
+        "cafe:half_body:split_chat",
+        "park:wide:notification",
+        "cafe:profile:typing"
+      ]
+    }
   ]
 }
