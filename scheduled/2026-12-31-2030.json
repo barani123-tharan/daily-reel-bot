@@ -1,0 +1,58 @@
+{
+  "filename": "reel_how_to_listen_withou_1798686668.mp4",
+  "visual_signature": {
+    "setting_ids": [
+      "park",
+      "kitchen",
+      "kitchen",
+      "cafe",
+      "park",
+      "park",
+      "cafe"
+    ],
+    "palette_id": "forest",
+    "character_hashes": [
+      "36c08c4130d1f739e77a20c5",
+      "8960c6512104bcad9e47e079"
+    ],
+    "layout_pattern": [
+      "park:full_body:split_chat",
+      "kitchen:split_screen:notification",
+      "kitchen:profile:notification",
+      "cafe:close_up:typing",
+      "park:over_shoulder:split_chat",
+      "park:wide:notification",
+      "cafe:profile:sticky"
+    ]
+  },
+  "presenter": {
+    "presenter": "off",
+    "lip_sync": "none"
+  },
+  "duration_seconds": 59.0,
+  "trend_source": null,
+  "scheduled_slot": "2026-12-31-2030",
+  "content_kind": "psychology",
+  "script_source": "authored_fallback",
+  "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
+  "edit_checks": {
+    "caption_events": 30,
+    "first_caption_cs": 0,
+    "longest_beat_cs": 240,
+    "caption_end_cs": 5900,
+    "version": 1,
+    "action": "follow",
+    "hook": "JUST LISTEN",
+    "payoff": "SUPPORT, NO PRESSURE",
+    "mono_db": -17.8,
+    "sha256": "772468dfd84f2e56f6d02491fa0ad60ff30f5c36db1e287c14479d73d3bec24a",
+    "caption_sha256": "bf08dfe10a8706dda3bd5747dea7e1e1db9ce3d5ba9532c1821d1ec8b4e25d78"
+  },
+  "caption": "Advice கொடுக்கறதுக்கு முன்னாடி கேளுங்க. அவர்களுக்கு என்ன உதவி வேணும்னு கேட்டு புரிஞ்சுக்கோங்க. #TamilReels #CommunicationSkills #Listening #EverydayBehaviour #TamilContent #Friendship",
+  "title": "Listen first",
+  "topic": "How to listen without immediately giving advice",
+  "bucket": "psychology",
+  "day": 23,
+  "release_tag": "reel-2026-12-31",
+  "media_sha256": "772468dfd84f2e56f6d02491fa0ad60ff30f5c36db1e287c14479d73d3bec24a"
+}
