@@ -1,5 +1,5 @@
 {
-  "filename": "reel_n_1_query_problem_un_1798847911.mp4",
+  "filename": "reel_javascript_single_th_1798849427.mp4",
   "visual_signature": null,
   "presenter": {
     "presenter": "blender",
@@ -7,26 +7,26 @@
   },
   "duration_seconds": 59.0,
   "trend_source": null,
-  "scheduled_slot": "2027-01-02-0830",
+  "scheduled_slot": "2027-01-02-1630",
   "content_kind": "tech",
   "script_source": "gemini",
   "voice_engine": "gemini:gemini-3.8-flash-lite-tts:Rami",
   "edit_checks": {
-    "caption_events": 28,
+    "caption_events": 37,
     "first_caption_cs": 0,
-    "longest_beat_cs": 249,
+    "longest_beat_cs": 205,
     "caption_end_cs": 5900,
     "version": 1,
     "action": "save",
-    "hook": "BACKEND SILENT BUG",
-    "payoff": "ONE QUERY SOLUTION",
-    "mono_db": -17.9,
-    "sha256": "06ec47d8d58b1b8bd225f6c4dcf3ce7cd100f703f07cafee4ed721956318f144",
-    "caption_sha256": "c7a8c48efa34843da018d60392cec5abcaee5280cb350fa9b4c21d0606c2bda7"
+    "hook": "SINGLE THREADED BLOCKED",
+    "payoff": "EVENT LOOP LOOPING",
+    "mono_db": -18.6,
+    "sha256": "29f35646719579a9419c1df427c2b06ee808fd6934be3ddaa5f00e6815e035ae",
+    "caption_sha256": "74659c57b4c297639cadec5140c47ba4ed54126a636d4bad06064f7227e29052"
   },
-  "caption": "Backend slow-ah irukka idhu thaan reason!\n\nAvoid DB queries inside loops. Use SQL Joins for fetching related data. Eager loading boosts performance significantly.\n\n#backend #nodejs #sql #codingtips #webdev #database",
-  "title": "Fix Backend N+1 Query Bug",
-  "topic": "N+1 Query problem — un backend silent-ah slow aagura hidden reason",
-  "bucket": "bug",
-  "day": 26
+  "caption": "JavaScript single-threaded-ah irundhum epdi async code smooth-ah run aagudhu?\n\n1. Call Stack operations-ah sequential-ah execute pannum.\n2. Web APIs background-la timer matrum network requests handle pannum.\n3. Event Loop callback queue-va monitor panni stack empty aana udane push pannum.\n\n#javascript #coding #tamil #webdevelopment #interviewtips #tech",
+  "title": "JS Single Threaded Magic",
+  "topic": "JavaScript single-threaded na epdi async code oodudhu? Event Loop visual",
+  "bucket": "interview",
+  "day": 27
 }
